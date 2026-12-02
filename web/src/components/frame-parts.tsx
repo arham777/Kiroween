@@ -9,7 +9,7 @@ import { routes } from '@/lib/routes'
 // The only parts of the frame that read the URL. Each sits in its own <Suspense> in AppFrame,
 // as Next 16 requires for URL data in client components.
 
-const RUN_PATH = /^\/runs\/(\d+)$/
+const RUN_PATH = /^\/runs\/(\d+)(\/report)?$/
 
 export function RunsNavLink() {
   const pathname = usePathname()
@@ -25,7 +25,13 @@ export function RunsNavLink() {
 export function Crumbs() {
   const pathname = usePathname()
   const runId = RUN_PATH.exec(pathname)?.[1]
-  const here = pathname === routes.newRun ? 'New run' : runId ? `#${runId}` : 'Runs'
+  const isReport = pathname.endsWith('/report')
+  const here =
+    pathname === routes.newRun
+      ? 'New run'
+      : runId
+        ? `#${runId}${isReport ? ' / Report' : ''}`
+        : 'Runs'
   return (
     <div className="crumbs">
       {pathname !== routes.runs && (

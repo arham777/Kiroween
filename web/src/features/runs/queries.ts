@@ -1,7 +1,7 @@
 import 'server-only'
 import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm'
 import { getDb } from '@/db/client'
-import { patchAttempts, repos, runEvents, runs, violations } from '@/db/schema'
+import { llmCalls, patchAttempts, repos, rules, runEvents, runs, violations } from '@/db/schema'
 import { TERMINAL_STATUSES } from './status'
 
 export async function listRuns() {
@@ -83,4 +83,18 @@ export async function eventsAfter(runId: number, afterId: number) {
 export async function isRunTerminal(runId: number): Promise<boolean> {
   const [row] = await getDb().select({ status: runs.status }).from(runs).where(eq(runs.id, runId))
   return !row || TERMINAL_STATUSES.includes(row.status)
+}
+
+/** Extra facts the report states: the rules the run checked and how many model calls it made. */
+export async function getReportContext(repoId: number, runId: number) {
+  const db = getDb()
+  const [learned, calls] = await Promise.all([
+    db
+      .select({ text: rules.text, sourcePath: rules.sourcePath })
+      .from(rules)
+      .where(and(eq(rules.repoId, repoId), eq(rules.enabled, true)))
+      .orderBy(asc(rules.id)),
+    db.select({ ok: llmCalls.ok }).from(llmCalls).where(eq(llmCalls.runId, runId)),
+  ])
+  return { rules: learned, modelCalls: calls.length }
 }
