@@ -1,0 +1,125 @@
+"""Checks for the worker logic that needs no database, Docker or network."""
+
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+from typing import Any
+
+import httpx
+import openai
+import pytest
+from pydantic import BaseModel
+
+from app.code_intel.checkout import Checkout, related_files
+from app.code_intel.edits import EditRejected, apply_edits, revert
+from app.core.llm import CallRecord, ChainEntry, ChainLLM, LLMExhausted, parse_chain
+from app.main import is_authorised
+from app.pipeline.pull_requests import VerifiedFix, compose_body
+from app.sandbox.commands import plan_for
+
+
+class Answer(BaseModel):
+    value: int
+
+
+class FakeCompletions:
+    def __init__(self, outcome: str | Exception) -> None:
+        self.outcome = outcome
+        self.calls = 0
+
+    async def create(self, **_: Any) -> Any:
+        self.calls += 1
+        if isinstance(self.outcome, Exception):
+            raise self.outcome
+        message = SimpleNamespace(content=self.outcome)
+        return SimpleNamespace(choices=[SimpleNamespace(message=message)], usage=None)
+
+
+def fake_client(outcome: str | Exception) -> Any:
+    return SimpleNamespace(chat=SimpleNamespace(completions=FakeCompletions(outcome)))
+
+
+def rate_limit(message: str) -> openai.RateLimitError:
+    response = httpx.Response(429, request=httpx.Request("POST", "https://x"))
+    return openai.RateLimitError(message, response=response, body=None)
+
+
+async def test_chain_moves_to_next_provider_and_skips_an_exhausted_one_for_the_day() -> None:
+    records: list[CallRecord] = []
+
+    async def on_call(record: CallRecord) -> None:
+        records.append(record)
+
+    first = fake_client(rate_limit("Rate limit exceeded: free-models-per-day"))
+    second = fake_client('```json\n{"value": 7}\n```')
+    llm = ChainLLM([ChainEntry("openrouter", "a"), ChainEntry("groq", "b")], {"openrouter": first, "groq": second}, "allow")
+
+    assert (await llm.complete("t", "sys", "user", Answer, on_call)).value == 7
+    assert (await llm.complete("t", "sys", "user", Answer, on_call)).value == 7
+    assert first.chat.completions.calls == 1  # skipped on the second call: its daily limit was hit
+    assert [r.ok for r in records] == [False, True, True]
+
+
+async def test_chain_raises_when_every_provider_refuses() -> None:
+    async def on_call(_: CallRecord) -> None:
+        return None
+
+    llm = ChainLLM([ChainEntry("groq", "b")], {"groq": fake_client("not json")}, "allow")
+    with pytest.raises(LLMExhausted):
+        await llm.complete("t", "sys", "user", Answer, on_call)
+
+
+def test_parse_chain_rejects_unknown_provider() -> None:
+    assert parse_chain("groq:m1, aistudio:m2") == [ChainEntry("groq", "m1"), ChainEntry("aistudio", "m2")]
+    with pytest.raises(ValueError, match="provider"):
+        parse_chain("nope:model")
+
+
+def make_checkout(tmp_path: Path, files: dict[str, str]) -> Checkout:
+    for name, text in files.items():
+        (tmp_path / name).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / name).write_text(text)
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)  # noqa: S607
+    subprocess.run(["git", "add", "."], cwd=tmp_path, check=True)  # noqa: S607
+    return Checkout(root=tmp_path, workdir=tmp_path, repo="o/r", branch="main", sha="x")
+
+
+async def test_edits_outside_allowed_paths_or_ambiguous_are_rejected(tmp_path: Path) -> None:
+    checkout = make_checkout(tmp_path, {"a.py": "x = 1\nx = 1\n", "b.py": "y = 2\n"})
+    edit = SimpleNamespace
+    with pytest.raises(EditRejected, match="outside"):
+        await apply_edits(checkout, [edit(path="b.py", find="y", replace="z")], allowed=["a.py"])
+    with pytest.raises(EditRejected, match="2 times"):
+        await apply_edits(checkout, [edit(path="a.py", find="x = 1", replace="x = 2")], allowed=["a.py"])
+
+
+async def test_edit_applies_produces_a_diff_and_reverts(tmp_path: Path) -> None:
+    checkout = make_checkout(tmp_path, {"a.py": "x = 1\n"})
+    patch = await apply_edits(checkout, [SimpleNamespace(path="a.py", find="x = 1", replace="x = 2")], allowed=["a.py"])
+    assert "+x = 2" in patch.diff
+    revert(checkout, patch)
+    assert (tmp_path / "a.py").read_text() == "x = 1\n"
+
+
+def test_related_files_include_tests_that_mention_the_module(tmp_path: Path) -> None:
+    checkout = make_checkout(tmp_path, {"app/users.py": "", "tests/test_users.py": "from app import users\n", "tests/test_other.py": ""})
+    assert related_files(checkout, "app/users.py") == ["app/users.py", "tests/test_users.py"]
+
+
+def test_plan_picks_pytest_when_tests_exist_and_compileall_when_not(tmp_path: Path) -> None:
+    (tmp_path / "requirements.txt").write_text("fastapi\n")
+    assert plan_for(tmp_path).checks[-1][:3] == ["python", "-m", "compileall"]
+    (tmp_path / "tests").mkdir()
+    assert plan_for(tmp_path).checks[-1][:3] == ["python", "-m", "pytest"]
+
+
+def test_doorbell_accepts_only_the_exact_secret() -> None:
+    assert is_authorised("Bearer s3cret", "s3cret")
+    assert not is_authorised("Bearer wrong", "s3cret")
+    assert not is_authorised(None, "s3cret")
+
+
+def test_pr_body_lists_each_fix_and_the_left_out_count() -> None:
+    fix = VerifiedFix(1, "Raw SQL in route", "api/users.py", "Moved the query.", 12, 30)
+    body = compose_body(48, [fix], failed_count=2)
+    assert "### Raw SQL in route" in body and "12 tests passed" in body and "2 other fixes" in body

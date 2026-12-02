@@ -1,5 +1,29 @@
 # Implementation Plan
 
+## Demo scope (re-planned 2026-12-02, deadline 2026-12-04 14:00 PST)
+
+With two days left, the full plan below is cut to **one working demo path**. Tasks D1–D8 come first; the full plan stays as the roadmap after the hackathon.
+
+**Cut for the demo (each is a ponytail shortcut, see design.md for the full version):**
+- GitHub token comes from env (`GITHUB_TOKEN`) in both programs; no token UI, no shared crypto.
+- No embeddings / pgvector: the fixer gets the violating file plus files that import it.
+- No architect agent: detection is Semgrep + Bandit. Rule learning is one LLM call whose rules are shown and passed to the fixer.
+- Screens: New run, Run detail (pipeline, violations, diff, live log), Runs list. Settings are env constants (retries 2, auto-open on).
+- Local first: Postgres on a free Neon dev database until Docker is installed; the sandbox needs Docker on whichever machine runs the worker.
+
+- [x] D1. Repo setup: `.gitignore` (drop `.taste-skill/`), LICENSE, `web/` (Next.js 16) and `worker/` (uv) scaffolds, compose, `.env.example` files.
+- [x] D2. Schema (Drizzle) for repos, runs, rules, violations, patch_attempts, run_events, llm_calls + first migration; `env.ts`; worker settings, db, enums.
+- [x] D3. Worker skeleton: `/wake`, drain on wake and startup, claim query, `set_status` + events.
+- [x] D4. Pipeline: clone → Semgrep/Bandit → rules (LLM) → fixer (LLM chain, search/replace edits) → sandbox verify with retries → push + PR.
+- [x] D5. Web: `startRun` + doorbell, events SSE route, Runs list, New run, Run detail with live log, in the ui-design tokens.
+- [ ] D6. Local end-to-end on a throwaway repo; fix what breaks.
+- [ ] D7. Deploy: Neon, Oracle VM + Tailscale Funnel, Vercel.
+- [ ] D8. README, demo video (< 3 min), Devpost text, repo public.
+
+---
+
+## Full plan (roadmap)
+
 Built from [requirements.md](requirements.md) and [design.md](design.md). Each task names the requirement (`R1.1`…) or design section it satisfies. One branch and one PR per numbered task; tick the box when its PR merges.
 
 **Order:** foundation → a walking skeleton that streams a fake run end to end → each pipeline stage made real → screens → local end-to-end check → free deploy → submission. Track A (worker) and Track B (web screens) can run in parallel once task 3 is done.

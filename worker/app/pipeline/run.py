@@ -1,0 +1,161 @@
+"""The whole pipeline for one run (design.md §3.3). Reads like the product description."""
+
+import time
+
+from app import sandbox
+from app.agents import fixer
+from app.agents import rules as rules_agent
+from app.code_intel import checkout as repo
+from app.code_intel import edits, scanners
+from app.core.enums import RunStage, ViolationStatus
+from app.core.limits import FIX_RETRIES
+from app.core.llm import LLM, LLMExhausted, OnCall
+from app.core.settings import get_settings
+from app.pipeline import runs, violations
+from app.pipeline.events import log_line
+from app.pipeline.pull_requests import VerifiedFix, finish
+from app.pipeline.records import CallBudgetSpent, call_recorder, save_attempt, save_rules
+
+
+async def run_pipeline(run: runs.Run, llm: LLM) -> None:
+    settings = get_settings()
+    token = settings.github_token.get_secret_value()
+    on_call = call_recorder(run.id)
+    workdir = settings.workdir / f"run-{run.id}"
+    checkout: repo.Checkout | None = None
+    image: sandbox.Image | None = None
+    try:
+        started = time.monotonic()
+        checkout = await repo.clone(run.repo, run.branch, token, workdir)
+        await log_line(run.id, RunStage.INGEST, f"Cloned {run.repo} at {checkout.sha[:7]}.")
+        docs = repo.rule_docs(checkout)
+        rule_texts = await save_rules(run.repo_id, await rules_agent.learn(llm, docs, on_call))
+        files = repo.count_source_files(checkout)
+        await runs.merge_stats(
+            run,
+            {"files": files, "rules": len(rule_texts), "ingest_s": int(time.monotonic() - started)},
+        )
+        await log_line(
+            run.id,
+            RunStage.INGEST,
+            f"Read {files} source files. Learned {len(rule_texts)} rules from {len(docs)} documents.",
+        )
+
+        await runs.set_stage(run, RunStage.DETECT, "Scanning with Semgrep and Bandit.")
+        started = time.monotonic()
+        findings = await scanners.scan(checkout)
+        allowed = {f.file_path: repo.related_files(checkout, f.file_path) for f in findings}
+        found = await violations.record(run.id, findings, allowed)
+        await runs.merge_stats(run, {"found": len(found), "detect_s": int(time.monotonic() - started)})
+        await log_line(run.id, RunStage.DETECT, f"Found {len(found)} violations.")
+
+        fixes: list[VerifiedFix] = []
+        fixable = [v for v in found if v.status == ViolationStatus.QUEUED]
+        if fixable:
+            await runs.set_stage(run, RunStage.FIX, "Preparing the sandbox and fixing violations, most severe first.")
+            image = await sandbox.prepare(checkout.root, run.id)
+            for index, violation in enumerate(fixable):
+                try:
+                    fix = await fix_one(checkout, violation, image, llm, rule_texts, on_call)
+                except (LLMExhausted, CallBudgetSpent) as exc:
+                    for left in fixable[index:]:
+                        await violations.set_status(
+                            left,
+                            ViolationStatus.SKIPPED,
+                            f"#{left.id} skipped: {exc}",
+                            skip_reason=str(exc),
+                        )
+                    await log_line(run.id, RunStage.FIX, f"Stopped fixing: {exc}")
+                    break
+                if fix is not None:
+                    fixes.append(fix)
+
+        await runs.set_stage(run, RunStage.PR, "Preparing the pull request.")
+        failed = sum(1 for v in fixable if v.id not in {f.violation_id for f in fixes})
+        await finish(run, checkout, token, fixes, found=len(found), failed=failed)
+    except Exception as exc:
+        await runs.fail(run, exc)
+        raise
+    finally:
+        if image is not None:
+            await sandbox.discard(image)
+        if checkout is not None:
+            repo.discard(checkout)
+
+
+async def fix_one(
+    checkout: repo.Checkout,
+    violation: violations.Violation,
+    image: sandbox.Image,
+    llm: LLM,
+    rule_texts: list[str],
+    on_call: OnCall,
+) -> VerifiedFix | None:
+    """The R4.2 retry loop. Returns the fix when one attempt passes, None when every attempt failed."""
+    brief = fixer.ViolationBrief(
+        violation.title,
+        violation.file_path,
+        violation.line_start,
+        violation.line_end,
+        violation.explanation,
+    )
+    last_error: str | None = None
+    for attempt in range(FIX_RETRIES + 1):
+        await violations.set_status(
+            violation,
+            ViolationStatus.PATCHING,
+            f"Writing a fix for #{violation.id}: {violation.title}.",
+        )
+        proposal = await fixer.propose(
+            llm,
+            brief,
+            repo.read_files(checkout, violation.allowed_paths),
+            rule_texts,
+            last_error,
+            on_call,
+        )
+        try:
+            patch = await edits.apply_edits(checkout, proposal.edits, violation.allowed_paths)
+        except edits.EditRejected as exc:
+            last_error = str(exc)
+            await log_line(
+                violation.run_id,
+                RunStage.FIX,
+                f"#{violation.id} attempt {attempt + 1} rejected: {exc}",
+            )
+            continue
+        await violations.set_status(
+            violation,
+            ViolationStatus.TESTING,
+            f"Testing the fix for #{violation.id} in the sandbox.",
+        )
+        result = await sandbox.verify(image, patch.files)
+        await save_attempt(violation.id, attempt, patch, proposal.root_cause, result)
+        if result.ok:
+            await edits.keep(checkout, patch, f"fix: {violation.title} ({violation.file_path})")
+            await violations.set_status(
+                violation,
+                ViolationStatus.VERIFIED,
+                f"#{violation.id} passed: {result.passed} tests, {result.seconds} s.",
+            )
+            return VerifiedFix(
+                violation.id,
+                violation.title,
+                violation.file_path,
+                proposal.root_cause,
+                result.passed,
+                result.seconds,
+            )
+        edits.revert(checkout, patch)
+        last_error = result.output_tail
+        await log_line(
+            violation.run_id,
+            RunStage.FIX,
+            f"#{violation.id} attempt {attempt + 1} failed its checks. Retrying with the output.",
+        )
+    await violations.set_status(
+        violation,
+        ViolationStatus.FAILED,
+        f"#{violation.id} failed after {FIX_RETRIES} retries. Left out of the pull request.",
+    )
+    return None

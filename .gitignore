@@ -1,0 +1,11 @@
+.taste-skill/
+node_modules/
+.next/
+.env
+.env.local
+__pycache__/
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.pyc

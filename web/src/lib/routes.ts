@@ -1,0 +1,7 @@
+// Every path in the app, declared once (coding-standards §4).
+export const routes = {
+  runs: '/runs',
+  newRun: '/runs/new',
+  run: (id: number) => `/runs/${id}`,
+  runEvents: (id: number) => `/api/runs/${id}/events`,
+} as const
