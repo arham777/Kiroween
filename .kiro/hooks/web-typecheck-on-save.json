@@ -1,0 +1,14 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Web typecheck on save",
+      "description": "Runs the strict TypeScript check whenever a web file is saved (coding-standards section 6: done means typecheck passes).",
+      "trigger": "PostFileSave",
+      "matcher": "web.*[.]tsx?$",
+      "action": { "type": "command", "command": "pnpm --dir web run typecheck" },
+      "timeout": 120,
+      "enabled": true
+    }
+  ]
+}
