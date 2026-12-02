@@ -17,6 +17,9 @@ async function get(path: string): Promise<Response> {
 
 /** Confirms the saved token can read the repository and the branch exists, before a run is queued. */
 export async function checkAccess(repo: string, branch: string): Promise<AccessCheck> {
+  if (!getEnv().GITHUB_TOKEN) {
+    return { ok: false, field: 'repo', message: 'GITHUB_TOKEN is not set on the server yet.' }
+  }
   const repoResponse = await get(`/repos/${repo}`)
   if (repoResponse.status === 404 || repoResponse.status === 401 || repoResponse.status === 403) {
     return {
