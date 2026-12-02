@@ -18,8 +18,9 @@ With two days left, the full plan below is cut to **one working demo path**. Tas
 - [x] D3. Worker skeleton: `/wake`, drain on wake and startup, claim query, `set_status` + events.
 - [x] D4. Pipeline: clone → Semgrep/Bandit → rules (LLM) → fixer (LLM chain, search/replace edits) → sandbox verify with retries → push + PR.
 - [x] D5. Web: `startRun` + doorbell, events SSE route, Runs list, New run, Run detail with live log, in the ui-design tokens.
-- [ ] D5b. Connect GitHub (GitHub App) + local sandbox mode. (built 2026-12-02)
-- [ ] D6. Local end-to-end on a throwaway repo; fix what breaks.
+- [x] D5b. Connect GitHub (GitHub App) + local sandbox mode.
+- [x] D6. Local end-to-end on a throwaway repo; fix what breaks. (run #2 on `guardian-demo` opened PR #1, 2026-12-02)
+- [x] D6b. Run report popup + PDF download, severity floor by CWE (PR #4).
 - [ ] D7. Deploy: Neon, Oracle VM + Tailscale Funnel, Vercel.
 - [ ] D8. README, demo video (< 3 min), Devpost text, repo public.
 
