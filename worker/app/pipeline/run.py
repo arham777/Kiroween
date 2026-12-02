@@ -9,13 +9,22 @@ from app.agents import rules as rules_agent
 from app.code_intel import checkout as repo
 from app.code_intel import edits, scanners
 from app.core.enums import RunStage, ViolationStatus
-from app.core.limits import FIX_RETRIES
+from app.core.limits import FIX_RETRIES, MAX_RUN_SECONDS
 from app.core.llm import LLM, LLMExhausted, OnCall
 from app.core.settings import get_settings
 from app.pipeline import runs, violations
 from app.pipeline.events import log_line
 from app.pipeline.pull_requests import VerifiedFix, finish
 from app.pipeline.records import CallBudgetSpent, call_recorder, save_attempt, save_rules
+
+
+class RunTimeSpent(Exception):
+    """The run reached MAX_RUN_SECONDS; fixes not yet started are skipped, passed ones still go in the PR."""
+
+
+def ensure_time_left(deadline: float) -> None:
+    if time.monotonic() >= deadline:
+        raise RunTimeSpent(f"This run reached its {MAX_RUN_SECONDS // 60}-minute time limit.")
 
 
 async def github_token_for(run: runs.Run) -> str:
@@ -34,6 +43,7 @@ async def run_pipeline(run: runs.Run, llm: LLM) -> None:
     workdir = settings.workdir / f"run-{run.id}"
     checkout: repo.Checkout | None = None
     image: sandbox.Image | None = None
+    deadline = time.monotonic() + MAX_RUN_SECONDS
     try:
         started = time.monotonic()
         checkout = await repo.clone(run.repo, run.branch, token, workdir)
@@ -68,8 +78,9 @@ async def run_pipeline(run: runs.Run, llm: LLM) -> None:
             await runs.merge_stats(run, {"sealed_sandbox": int(settings.sandbox_mode == "docker")})
             for index, violation in enumerate(fixable):
                 try:
+                    ensure_time_left(deadline)
                     fix = await fix_one(checkout, violation, image, llm, rule_texts, on_call)
-                except (LLMExhausted, CallBudgetSpent) as exc:
+                except (LLMExhausted, CallBudgetSpent, RunTimeSpent) as exc:
                     for left in fixable[index:]:
                         await violations.set_status(
                             left,
