@@ -12,6 +12,8 @@ from pydantic import BaseModel
 
 from app.code_intel.checkout import Checkout, related_files
 from app.code_intel.edits import EditRejected, apply_edits, revert
+from app.code_intel.scanners import _rated
+from app.core.enums import Severity
 from app.core.llm import CallRecord, ChainEntry, ChainLLM, LLMExhausted, parse_chain
 from app.main import is_authorised
 from app.pipeline.pull_requests import VerifiedFix, compose_body
@@ -134,3 +136,11 @@ async def test_edit_that_silences_the_scanner_is_rejected(tmp_path: Path) -> Non
     silenced = SimpleNamespace(path="a.py", find="run(cmd, shell=True)", replace="run(cmd, shell=True)  # nosec")
     with pytest.raises(EditRejected, match="silence"):
         await apply_edits(checkout, [silenced], allowed=["a.py"])
+
+
+def test_injection_weaknesses_are_never_below_high() -> None:
+    assert _rated(Severity.LOW, "CWE-89") is Severity.HIGH
+    assert _rated(Severity.MEDIUM, "CWE-798") is Severity.HIGH
+    assert _rated(Severity.CRITICAL, "CWE-78") is Severity.CRITICAL
+    assert _rated(Severity.LOW, "CWE-327") is Severity.LOW
+    assert _rated(Severity.LOW, None) is Severity.LOW
