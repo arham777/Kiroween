@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Worker tests on save",
+      "description": "Runs the worker's pytest suite whenever a worker Python file is saved, so code written by any tool is checked against the spec at once (coding-standards section 5).",
+      "trigger": "PostFileSave",
+      "matcher": "worker.*[.]py$",
+      "action": {
+        "type": "command",
+        "command": "uv run --directory worker pytest -q"
+      },
+      "timeout": 120,
+      "enabled": true
+    }
+  ]
+}
