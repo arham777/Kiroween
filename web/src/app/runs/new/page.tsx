@@ -1,6 +1,24 @@
-import { NewRunForm } from '@/features/runs/new-run-form'
+import { Suspense } from 'react'
+import { getConnection } from '@/features/github/connection'
+import { NewRunForm, type RepoAccess } from '@/features/runs/new-run-form'
 
-export default function NewRunPage() {
+async function toRepoAccess(): Promise<RepoAccess> {
+  const connection = await getConnection()
+  // Without the GitHub App configured, the server's own token is the developer fallback.
+  if (connection.kind === 'unconfigured') return { kind: 'token' }
+  return connection
+}
+
+async function Form({ searchParams }: { searchParams: Promise<{ github?: string }> }) {
+  const [access, { github }] = await Promise.all([toRepoAccess(), searchParams])
+  return <NewRunForm access={access} problem={github} />
+}
+
+export default function NewRunPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ github?: string }>
+}) {
   return (
     <main className="sheet">
       <div className="title-row">
@@ -12,7 +30,9 @@ export default function NewRunPage() {
           </p>
         </div>
       </div>
-      <NewRunForm />
+      <Suspense fallback={<p className="finding">Checking your GitHub connection…</p>}>
+        <Form searchParams={searchParams} />
+      </Suspense>
     </main>
   )
 }

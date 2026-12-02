@@ -24,3 +24,25 @@ button.row {
 .row[aria-pressed="true"] {
   background: var(--active);
 }
+/* span.icon is more specific than the theme helpers, so restate them for the theme toggle. */
+span.icon.theme-dark-only {
+  display: none;
+}
+:root[data-theme="dark"] span.icon.theme-dark-only {
+  display: inline-flex;
+}
+:root[data-theme="dark"] span.icon.theme-light-only {
+  display: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) span.icon.theme-dark-only {
+    display: inline-flex;
+  }
+  :root:not([data-theme="light"]) span.icon.theme-light-only {
+    display: none;
+  }
+}
+/* No search box in the top bar yet, so the theme toggle takes the right edge itself. */
+.topbar > .icon-btn {
+  margin-left: auto;
+}

@@ -1,6 +1,7 @@
 // The schema of record for web and worker (design.md §2.4, §5). The worker never alters it.
 import { sql } from 'drizzle-orm'
 import {
+  bigint,
   bigserial,
   boolean,
   check,
@@ -43,6 +44,16 @@ const createdAt = () => timestamp('created_at', { withTimezone: true }).notNull(
 export const repos = pgTable('repos', {
   id: serial('id').primaryKey(),
   fullName: text('full_name').notNull().unique(),
+  // The GitHub App installation that grants access; null means the server's own GITHUB_TOKEN.
+  installationId: bigint('installation_id', { mode: 'number' }),
+  createdAt: createdAt(),
+})
+
+/** Where "Connect GitHub" was completed: one row per GitHub account that installed the app. */
+export const githubInstallations = pgTable('github_installations', {
+  id: serial('id').primaryKey(),
+  installationId: bigint('installation_id', { mode: 'number' }).notNull().unique(),
+  accountLogin: text('account_login').notNull(),
   createdAt: createdAt(),
 })
 

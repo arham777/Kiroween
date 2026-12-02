@@ -17,6 +17,8 @@ import docker.errors
 from docker.models.containers import Container
 
 from app.core.limits import OUTPUT_TAIL_BYTES
+from app.core.settings import get_settings
+from app.sandbox import local
 from app.sandbox.commands import Plan, plan_for
 from app.sandbox.limits import VERIFY_LIMITS, WALL_CLOCK_SECONDS, WORK_DIR
 
@@ -33,6 +35,7 @@ class SandboxUnavailable(Exception):
 class Image:
     tag: str
     plan: Plan
+    local_dir: Path | None = None  # set only in SANDBOX_MODE=local
 
 
 @dataclass(frozen=True, slots=True)
@@ -125,15 +128,39 @@ def _verify_sync(image: Image, files: dict[str, str]) -> VerifyResult:
         container.remove(force=True)
 
 
+def _is_local() -> bool:
+    return get_settings().sandbox_mode == "local"
+
+
+def _verify_local(image: Image, files: dict[str, str]) -> VerifyResult:
+    if image.local_dir is None:
+        raise SandboxUnavailable("The local sandbox folder is missing.")
+    started = time.monotonic()
+    ok, output = local.run_checks(image.local_dir, image.plan, files)
+    passed = sum(int(n) for n in _PASSED.findall(output))
+    failed = sum(int(n) for n in _FAILED.findall(output))
+    return VerifyResult(ok, passed, failed, int(time.monotonic() - started), output[-OUTPUT_TAIL_BYTES:])
+
+
 async def prepare(root: Path, run_id: int) -> Image:
+    if _is_local():
+        plan = plan_for(root)
+        work = await asyncio.to_thread(local.prepare, root, plan)
+        return Image(tag=f"local-run-{run_id}", plan=plan, local_dir=work)
     return await asyncio.to_thread(_prepare_sync, root, run_id)
 
 
 async def verify(image: Image, files: dict[str, str]) -> VerifyResult:
+    if image.local_dir is not None:
+        return await asyncio.to_thread(_verify_local, image, files)
     return await asyncio.to_thread(_verify_sync, image, files)
 
 
 async def discard(image: Image) -> None:
+    if image.local_dir is not None:
+        await asyncio.to_thread(local.discard, image.local_dir)
+        return
+
     def _remove() -> None:
         try:
             _client().images.remove(image.tag, force=True)

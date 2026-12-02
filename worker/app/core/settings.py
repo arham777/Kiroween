@@ -12,13 +12,29 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str
-    github_token: SecretStr
+    # Fallback for a developer's own repos; runs started through "Connect GitHub" use the app instead.
+    github_token: SecretStr = SecretStr("")
+    github_app_id: str = ""
+    # The app's PEM private key; "\n" escapes are accepted so it fits on one .env line.
+    github_app_private_key: SecretStr = SecretStr("")
     worker_wake_secret: SecretStr
-    llm_chain: str = "groq:openai/gpt-oss-120b,openrouter:google/gemma-4-31b-it:free"
+    # Strongest-first among free models that passed a real fix task (2026-12-02); each has its own daily quota.
+    llm_chain: str = ",".join(
+        [
+            "groq:qwen/qwen3.8-27b",
+            "groq:openai/gpt-oss-120b",
+            "aistudio:gemini-3.7-flash",
+            "aistudio:gemini-3.5-flash-lite",
+            "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
+            "aistudio:gemma-4-31b-it",
+        ]
+    )
     openrouter_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     aistudio_api_key: SecretStr | None = None
     llm_data_collection: Literal["allow", "deny"] = "allow"
+    # docker: sealed containers (design.md §6). local: same checks without Docker, own test repos only.
+    sandbox_mode: Literal["docker", "local"] = "docker"
     wake_port: int = 8080
     workdir: Path = Path("/tmp/guardian")  # noqa: S108  ponytail: per-run subfolders, wiped after each run
 
