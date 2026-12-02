@@ -1,0 +1,21 @@
+services:
+  db:
+    profiles: [local]
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: guardian
+      POSTGRES_PASSWORD: guardian
+      POSTGRES_DB: guardian
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
+
+  worker:
+    build: ./worker
+    env_file: ./worker/.env
+    ports: ["8080:8080"]
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    restart: unless-stopped
+
+volumes:
+  pgdata:
