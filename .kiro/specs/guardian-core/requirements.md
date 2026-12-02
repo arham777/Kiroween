@@ -5,6 +5,19 @@
 
 The Agentic PR & Architecture Guardian is a multi-agent platform that connects to a GitHub repository, learns its architectural rules and security standards, detects violations, generates minimal fixes, verifies patches inside an isolated Docker sandbox, and opens a ready-to-review Pull Request.
 
+## Demo scope (2026-12-02)
+
+The hackathon build meets these requirements in part. The cuts are listed in tasks.md ("Demo scope") and stay on the roadmap:
+
+| Criterion | Demo build |
+| --- | --- |
+| R1.1 Tree-sitter parsing | Not built. The repo is cloned and scanned file by file. |
+| R1.2 Rule learning, pgvector embeddings | Rules are learned with one LLM call. No embeddings. |
+| R2.1 Architect Agent | Not built. Detection is Semgrep + Bandit; learned rules guide the fixer. |
+| R3.1 pgvector retrieval | The fixer gets the violating file plus the files that import it. |
+| R4.1 Network-isolated Docker sandbox | Built (`network_mode="none"`). Tested so far only in `SANDBOX_MODE=local`, which is not sealed. |
+| R2.2, R3.2, R4.2, R5.1, R5.2 | Met. |
+
 ## Requirements
 
 ### Requirement 1: Repository Ingestion & Rule Learning

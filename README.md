@@ -1,6 +1,6 @@
 # Guardian
 
-Guardian connects to a GitHub repository, learns the repository's own rules, finds code that breaks them, writes the smallest fix, proves each fix in a sealed Docker container with no network, and opens one pull request with every fix that passed.
+Guardian connects to a GitHub repository, learns the repository's own rules, finds code that breaks them, writes the smallest fix, runs the repository's tests and a re-scan on each fix in a Docker container with no network, and opens one pull request with every fix that passed.
 
 Built for Kiroween 2026 (Frankenstein track): deterministic static analysis (Semgrep, Bandit) + LLM agents + Docker sandbox verification + GitHub automation.
 
@@ -27,6 +27,19 @@ pnpm run dev                            # http://localhost:3000
 ```
 
 Every model provider is a free tier (OpenRouter `:free`, Groq, Google AI Studio), tried in order.
+
+## Connect GitHub
+
+Guardian works through a GitHub App. On **New run**, choose **Connect GitHub**, pick the repositories it may fix, and the pull requests come from the app's bot account. Tokens are one-hour installation tokens, kept only in memory and never written to the database. Without the app (`GITHUB_APP_*` empty), a local `GITHUB_TOKEN` is used for your own repositories.
+
+## Sandbox modes
+
+- `SANDBOX_MODE=docker` (default, used live): each fix is tested in a container with `network_mode="none"` and CPU, memory and time limits.
+- `SANDBOX_MODE=local`: the same checks in a local venv, without Docker. Not sealed: use it only on your own test repositories.
+
+## Report
+
+Each run has a **Report** button on its page. It shows the findings, the fixes that passed, what was skipped and why, and downloads the same report as a PDF.
 
 ## Checks
 
