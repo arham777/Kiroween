@@ -1,0 +1,26 @@
+@import "tailwindcss";
+/* The design system, copied from the reference screens (.kiro/specs/guardian-core/design-preview.html). */
+@import "./guardian.css";
+
+/* App-only adjustments: icons are spans holding two Phosphor svgs, and violation rows are buttons. */
+span.icon {
+  display: inline-flex;
+}
+span.icon > svg {
+  width: 100%;
+  height: 100%;
+}
+button.row {
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+}
+.rows > li {
+  list-style: none;
+}
+.row[aria-pressed="true"] {
+  background: var(--active);
+}
