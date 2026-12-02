@@ -1,6 +1,7 @@
 """Checks for the worker logic that needs no database, Docker or network."""
 
 import subprocess
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -17,6 +18,7 @@ from app.core.enums import Severity
 from app.core.llm import CallRecord, ChainEntry, ChainLLM, LLMExhausted, parse_chain
 from app.main import is_authorised
 from app.pipeline.pull_requests import VerifiedFix, compose_body
+from app.pipeline.run import RunTimeSpent, ensure_time_left
 from app.sandbox.commands import plan_for
 
 
@@ -144,3 +146,9 @@ def test_injection_weaknesses_are_never_below_high() -> None:
     assert _rated(Severity.CRITICAL, "CWE-78") is Severity.CRITICAL
     assert _rated(Severity.LOW, "CWE-327") is Severity.LOW
     assert _rated(Severity.LOW, None) is Severity.LOW
+
+
+def test_run_time_limit_stops_only_after_the_deadline() -> None:
+    ensure_time_left(time.monotonic() + 60)
+    with pytest.raises(RunTimeSpent, match="40-minute time limit"):
+        ensure_time_left(time.monotonic() - 1)
