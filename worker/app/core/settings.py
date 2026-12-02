@@ -18,11 +18,12 @@ class Settings(BaseSettings):
     # The app's PEM private key; "\n" escapes are accepted so it fits on one .env line.
     github_app_private_key: SecretStr = SecretStr("")
     worker_wake_secret: SecretStr
-    # Strongest-first among free models that passed a real fix task (2026-12-02); each has its own daily quota.
+    # Free models that passed a real fix task (2026-12-02), most reliable first; each has its own daily quota.
+    # gpt-oss leads: Qwen's smaller per-minute token limit refused every full-size fixer prompt in run #2.
     llm_chain: str = ",".join(
         [
-            "groq:qwen/qwen3.8-27b",
             "groq:openai/gpt-oss-120b",
+            "groq:qwen/qwen3.8-27b",
             "aistudio:gemini-3.7-flash",
             "aistudio:gemini-3.5-flash-lite",
             "openrouter:nvidia/nemotron-3-ultra-550b-a55b:free",
