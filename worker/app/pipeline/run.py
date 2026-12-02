@@ -64,6 +64,8 @@ async def run_pipeline(run: runs.Run, llm: LLM) -> None:
         if fixable:
             await runs.set_stage(run, RunStage.FIX, "Preparing the sandbox and fixing violations, most severe first.")
             image = await sandbox.prepare(checkout.root, run.id)
+            # The report states whether fixes were proven in a sealed container or in local mode.
+            await runs.merge_stats(run, {"sealed_sandbox": int(settings.sandbox_mode == "docker")})
             for index, violation in enumerate(fixable):
                 try:
                     fix = await fix_one(checkout, violation, image, llm, rule_texts, on_call)

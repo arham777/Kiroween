@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from app.code_intel.checkout import Checkout
-from app.core.enums import Severity
+from app.core.enums import SEVERITY_ORDER, Severity
 from app.core.logging import log
 from app.core.process import run_process
 
@@ -34,6 +34,28 @@ class Finding:
 
 def _clean_path(path: str) -> str:
     return path.replace("\\", "/").removeprefix("./")
+
+
+# Weaknesses that are injection, code execution or leaked credentials are never below high, whatever
+# label the tool gives them: the 2025 CWE Top 25 ranks them among the most exploited.
+_HIGH_AT_LEAST = {
+    "CWE-22",
+    "CWE-77",
+    "CWE-78",
+    "CWE-89",
+    "CWE-94",
+    "CWE-95",
+    "CWE-259",
+    "CWE-502",
+    "CWE-798",
+    "CWE-918",
+}
+
+
+def _rated(severity: Severity, cwe: str | None) -> Severity:
+    if cwe in _HIGH_AT_LEAST and SEVERITY_ORDER[severity] > SEVERITY_ORDER[Severity.HIGH]:
+        return Severity.HIGH
+    return severity
 
 
 def _with_cwe(cwe: str | None, message: str) -> str:
@@ -74,7 +96,7 @@ async def semgrep(checkout: Checkout, paths: list[str]) -> list[Finding]:
             Finding(
                 checker="semgrep",
                 rule_code=item["check_id"].rsplit(".", 1)[-1],
-                severity=_SEMGREP_SEVERITY.get(extra.get("severity", ""), Severity.LOW),
+                severity=_rated(_SEMGREP_SEVERITY.get(extra.get("severity", ""), Severity.LOW), cwe),
                 title=_short_title(message),
                 file_path=_clean_path(item["path"]),
                 line_start=item["start"]["line"],
@@ -114,7 +136,7 @@ async def bandit(checkout: Checkout, paths: list[str]) -> list[Finding]:
             Finding(
                 checker="bandit",
                 rule_code=item["test_id"],
-                severity=severity,
+                severity=_rated(severity, cwe),
                 title=_short_title(item["issue_text"]),
                 file_path=_clean_path(item["filename"]),
                 line_start=min(lines),
