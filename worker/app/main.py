@@ -75,4 +75,5 @@ async def serve() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(serve())
+    # psycopg's async driver needs the selector loop; it is already the default on Linux.
+    asyncio.run(serve(), loop_factory=asyncio.SelectorEventLoop)
