@@ -172,6 +172,6 @@ def build_llm(settings: Settings) -> ChainLLM:
             timeout=120,
         )
         for provider, key in keys.items()
-        if key is not None
+        if key is not None and key.get_secret_value()
     }
     return ChainLLM(parse_chain(settings.llm_chain), clients, settings.llm_data_collection)

@@ -8,6 +8,7 @@ from typing import Any
 from app.code_intel.checkout import Checkout
 from app.core.enums import Severity
 from app.core.logging import log
+from app.core.process import run_process
 
 _SEMGREP_SEVERITY = {"ERROR": Severity.HIGH, "WARNING": Severity.MEDIUM, "INFO": Severity.LOW}
 _BANDIT_SEVERITY = {"HIGH": Severity.HIGH, "MEDIUM": Severity.MEDIUM, "LOW": Severity.LOW}
@@ -28,10 +29,8 @@ class Finding:
 
 
 async def _run_json(args: list[str], cwd: str) -> dict[str, Any]:
-    proc = await asyncio.create_subprocess_exec(
-        *args, cwd=cwd, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
-    )
-    stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=600)
+    result = await run_process(args, cwd=cwd, limit_seconds=600)
+    stdout, stderr = result.stdout, result.stderr
     # Both tools exit non-zero when they find something; only unparseable output is a failure.
     try:
         parsed: dict[str, Any] = json.loads(stdout or b"{}")

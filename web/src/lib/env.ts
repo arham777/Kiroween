@@ -5,7 +5,8 @@ import { z } from 'zod'
 // so a build without runtime secrets still compiles.
 const schema = z.object({
   DATABASE_URL: z.url(),
-  GITHUB_TOKEN: z.string().min(1),
+  // Optional so the app runs before a token exists; startRun explains what is missing.
+  GITHUB_TOKEN: z.string().default(''),
   WORKER_WAKE_URL: z.url(),
   WORKER_WAKE_SECRET: z.string().min(16),
 })

@@ -1,25 +1,12 @@
-'use client'
-import { MoonIcon, PlayCircleIcon, PlusIcon, SunIcon } from '@phosphor-icons/react/ssr'
+import { PlayCircleIcon, PlusIcon } from '@phosphor-icons/react/ssr'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { useTheme } from 'next-themes'
-import type { ReactNode } from 'react'
+import { type ReactNode, Suspense } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { routes } from '@/lib/routes'
-
-function crumbFor(pathname: string): string {
-  if (pathname === routes.newRun) return 'New run'
-  const run = pathname.match(/^\/runs\/(\d+)$/)
-  return run ? `#${run[1]}` : 'Runs'
-}
+import { Crumbs, RunsNavLink, ThemeToggle } from './frame-parts'
 
 /** The tinted L-frame: sticky sidebar + top bar around the white sheet (ui-design §6, §10). */
 export function AppFrame({ children }: { children: ReactNode }) {
-  const pathname = usePathname()
-  const { resolvedTheme, setTheme } = useTheme()
-  const isDark = resolvedTheme === 'dark'
-  const onRuns = pathname === routes.runs || /^\/runs\/\d+$/.test(pathname)
-
   return (
     <div className="app">
       <aside className="sidebar" aria-label="Primary">
@@ -43,33 +30,23 @@ export function AppFrame({ children }: { children: ReactNode }) {
           New run
         </Link>
         <nav className="nav">
-          <Link href={routes.runs} aria-current={onRuns ? 'page' : undefined}>
-            <Icon glyph={PlayCircleIcon} />
-            Runs
-          </Link>
+          <Suspense
+            fallback={
+              <Link href={routes.runs}>
+                <Icon glyph={PlayCircleIcon} />
+                Runs
+              </Link>
+            }
+          >
+            <RunsNavLink />
+          </Suspense>
         </nav>
       </aside>
       <header className="topbar">
-        <div className="crumbs">
-          {pathname !== routes.runs && (
-            <span className="crumb-mid">
-              <Link className="optional-sm crumb-link" href={routes.runs}>
-                Runs
-              </Link>
-              <span className="sep optional-sm">/</span>
-            </span>
-          )}
-          <span className="here">{crumbFor(pathname)}</span>
-        </div>
-        <button
-          className="icon-btn"
-          type="button"
-          aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-          onClick={() => setTheme(isDark ? 'light' : 'dark')}
-        >
-          <Icon glyph={MoonIcon} className="icon theme-light-only" />
-          <Icon glyph={SunIcon} className="icon theme-dark-only" />
-        </button>
+        <Suspense fallback={<div className="crumbs" />}>
+          <Crumbs />
+        </Suspense>
+        <ThemeToggle />
       </header>
       {children}
     </div>
