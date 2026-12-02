@@ -46,3 +46,174 @@ span.icon.theme-dark-only {
 .topbar > .icon-btn {
   margin-left: auto;
 }
+
+/* The one overlay (providers/overlay-provider.tsx): a native modal dialog over a scrim. */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+.overlay-dialog {
+  border: 0;
+  padding: var(--s6);
+  margin: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  background: transparent;
+  display: grid;
+  place-items: center;
+}
+.overlay-dialog:not([open]) {
+  display: none;
+}
+.overlay-dialog::backdrop {
+  background: var(--scrim);
+}
+.overlay-panel {
+  width: min(920px, 100%);
+  max-height: calc(100dvh - 2 * var(--s6));
+  display: flex;
+  flex-direction: column;
+  background: var(--sheet);
+  color: var(--text);
+  border-radius: var(--r-sheet);
+  box-shadow: var(--shadow-float);
+  overflow: hidden;
+}
+.overlay-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  padding: var(--s3) var(--s4) var(--s3) var(--s6);
+  background: var(--frame);
+}
+.overlay-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.overlay-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+}
+.overlay-body {
+  overflow-y: auto;
+  padding: var(--s6);
+}
+@media (max-width: 640px) {
+  .overlay-dialog {
+    padding: 0;
+  }
+  .overlay-panel {
+    max-height: 100dvh;
+    height: 100dvh;
+    border-radius: 0;
+  }
+  .overlay-body {
+    padding: var(--s4);
+  }
+}
+
+/* Run report body: the same content as the PDF, in the app's own tokens. */
+.report section {
+  margin-top: var(--s6);
+}
+.report p,
+.report li {
+  line-height: 22px;
+}
+.report-kicker {
+  margin: 0;
+  color: var(--amber-ink);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.report-head h3 {
+  margin: var(--s1) 0;
+  font-size: 24px;
+  line-height: 30px;
+  font-weight: 600;
+}
+.report-meta,
+.report-note,
+.report-source {
+  color: var(--muted);
+}
+.report-h {
+  margin: 0 0 var(--s2);
+  font-size: 16px;
+  font-weight: 600;
+}
+.report-steps,
+.report-rules {
+  padding-left: 20px;
+  margin: 0;
+}
+.report-finding {
+  background: var(--well);
+  border-radius: var(--r-well);
+  padding: var(--s4) var(--s5);
+  margin-top: var(--s3);
+}
+.report-finding-head {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+  margin-bottom: var(--s3);
+}
+.report-finding-head h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.report-badge {
+  flex: none;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 20px;
+  padding: 0 var(--s2);
+  border-radius: var(--r-chip);
+  background: var(--active);
+  color: var(--text);
+}
+.report-badge[data-sev="critical"] {
+  background: var(--critical-bg);
+  color: var(--critical);
+}
+.report-badge[data-sev="high"] {
+  background: var(--high-bg);
+  color: var(--high);
+}
+.report-badge[data-sev="low"] {
+  color: var(--muted);
+}
+.report-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s2) var(--s6);
+  margin: 0 0 var(--s3);
+}
+.report-facts dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.report-facts dd {
+  margin: 0;
+}
+.report-facts dd.ok {
+  color: var(--positive);
+  font-weight: 600;
+}
+.report-facts dd.bad {
+  color: var(--critical);
+  font-weight: 600;
+}
+.report-finding .diff {
+  margin: var(--s3) 0;
+  background: var(--sheet);
+  border-radius: var(--r-control);
+}

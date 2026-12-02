@@ -9,8 +9,12 @@ import {
 } from '@phosphor-icons/react/ssr'
 import { Icon } from '@/components/ui/icon'
 import { formatWhen } from '@/lib/format'
+import { routes } from '@/lib/routes'
 import { LiveLog } from './live-log'
 import type { RunDetail } from './queries'
+import { ReportButton } from './report-button'
+import type { Report } from './report-content'
+import { ReportView } from './report-view'
 import { RunWorkspace } from './run-workspace'
 import { TERMINAL_STATUSES } from './status'
 
@@ -185,7 +189,7 @@ function PullRequestCard({ run }: { run: RunDetail }) {
           </div>
         </div>
         {run.prUrl && (
-          <a className="btn btn-primary" href={run.prUrl}>
+          <a className="btn btn-primary" href={run.prUrl} target="_blank" rel="noopener noreferrer">
             <Icon glyph={ArrowUpRightIcon} />
             View pull request #{run.prNumber}
           </a>
@@ -195,7 +199,7 @@ function PullRequestCard({ run }: { run: RunDetail }) {
   )
 }
 
-export function RunDetailView({ run }: { run: RunDetail }) {
+export function RunDetailView({ run, report }: { run: RunDetail; report: Report | null }) {
   return (
     <>
       <div className="title-row">
@@ -221,6 +225,15 @@ export function RunDetailView({ run }: { run: RunDetail }) {
             </span>
           </div>
         </div>
+        {report && (
+          <div className="title-actions">
+            <ReportButton
+              report={<ReportView report={report} />}
+              pdfHref={routes.runReportPdf(run.id)}
+              fileName={report.fileName}
+            />
+          </div>
+        )}
       </div>
       <Pipeline run={run} />
       <div className="workspace">
