@@ -16,6 +16,7 @@ from app.pipeline.events import emit
 class Violation:
     id: int
     run_id: int
+    rule_code: str
     title: str
     severity: Severity
     file_path: str
@@ -47,7 +48,7 @@ async def record(run_id: int, findings: list[Finding], allowed: dict[str, list[s
                 "INSERT INTO violations (run_id, checker, rule_code, fingerprint, severity, title, file_path,"
                 " line_start, line_end, explanation, allowed_paths, status, skip_reason)"
                 " VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
-                " RETURNING id, run_id, title, severity, file_path, line_start, line_end, explanation,"
+                " RETURNING id, run_id, rule_code, title, severity, file_path, line_start, line_end, explanation,"
                 " allowed_paths, status",
                 (
                     run_id,

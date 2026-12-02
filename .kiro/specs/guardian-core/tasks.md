@@ -5,7 +5,9 @@
 With two days left, the full plan below is cut to **one working demo path**. Tasks D1–D8 come first; the full plan stays as the roadmap after the hackathon.
 
 **Cut for the demo (each is a ponytail shortcut, see design.md for the full version):**
-- GitHub token comes from env (`GITHUB_TOKEN`) in both programs; no token UI, no shared crypto.
+- GitHub access is a GitHub App ("Connect GitHub": the user picks repos, PRs come from guardian[bot], 1-hour installation tokens). `GITHUB_TOKEN` stays as a local-only fallback; no token UI, no shared crypto.
+- `SANDBOX_MODE=local` runs the same checks without Docker (not sealed, own test repos only) until Docker is installed; live always uses `docker`.
+- Fixer follows the research: CWE-guided root-cause fixes, re-scan after tests pass, suppression comments rejected; models chained by measured quality.
 - No embeddings / pgvector: the fixer gets the violating file plus files that import it.
 - No architect agent: detection is Semgrep + Bandit. Rule learning is one LLM call whose rules are shown and passed to the fixer.
 - Screens: New run, Run detail (pipeline, violations, diff, live log), Runs list. Settings are env constants (retries 2, auto-open on).
@@ -16,6 +18,7 @@ With two days left, the full plan below is cut to **one working demo path**. Tas
 - [x] D3. Worker skeleton: `/wake`, drain on wake and startup, claim query, `set_status` + events.
 - [x] D4. Pipeline: clone → Semgrep/Bandit → rules (LLM) → fixer (LLM chain, search/replace edits) → sandbox verify with retries → push + PR.
 - [x] D5. Web: `startRun` + doorbell, events SSE route, Runs list, New run, Run detail with live log, in the ui-design tokens.
+- [ ] D5b. Connect GitHub (GitHub App) + local sandbox mode. (built 2026-12-02)
 - [ ] D6. Local end-to-end on a throwaway repo; fix what breaks.
 - [ ] D7. Deploy: Neon, Oracle VM + Tailscale Funnel, Vercel.
 - [ ] D8. README, demo video (< 3 min), Devpost text, repo public.

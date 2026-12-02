@@ -1,0 +1,33 @@
+import { timingSafeEqual } from 'node:crypto'
+import { revalidatePath } from 'next/cache'
+import { cookies } from 'next/headers'
+import { NextResponse } from 'next/server'
+import { INSTALL_STATE_COOKIE, saveInstallation } from '@/features/github/connection'
+import { routes } from '@/lib/routes'
+
+const sameValue = (a: string, b: string) =>
+  a.length === b.length && timingSafeEqual(Buffer.from(a), Buffer.from(b))
+
+/** GitHub's "Setup URL": where the user lands after choosing repositories for Guardian. */
+export async function GET(request: Request) {
+  const url = new URL(request.url)
+  const back = (problem?: string) =>
+    NextResponse.redirect(
+      new URL(problem ? `${routes.newRun}?github=${problem}` : routes.newRun, request.url),
+    )
+
+  const jar = await cookies()
+  const expected = jar.get(INSTALL_STATE_COOKIE)?.value
+  jar.delete({ name: INSTALL_STATE_COOKIE, path: routes.githubInstalled })
+  const state = url.searchParams.get('state') ?? ''
+  // GitHub drops state when the app is installed from its own page; then the installation check below
+  // is the only guard, which is enough for one workspace.
+  // ponytail: single workspace; per-user ownership checks need GitHub user sign-in first
+  if (state && (!expected || !sameValue(state, expected))) return back('expired')
+
+  const installationId = Number(url.searchParams.get('installation_id'))
+  if (!Number.isSafeInteger(installationId) || installationId <= 0) return back('missing')
+  if (!(await saveInstallation(installationId))) return back('unknown')
+  revalidatePath(routes.newRun)
+  return back()
+}

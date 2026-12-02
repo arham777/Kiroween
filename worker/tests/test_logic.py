@@ -52,7 +52,9 @@ async def test_chain_moves_to_next_provider_and_skips_an_exhausted_one_for_the_d
 
     first = fake_client(rate_limit("Rate limit exceeded: free-models-per-day"))
     second = fake_client('```json\n{"value": 7}\n```')
-    llm = ChainLLM([ChainEntry("openrouter", "a"), ChainEntry("groq", "b")], {"openrouter": first, "groq": second}, "allow")
+    llm = ChainLLM(
+        [ChainEntry("openrouter", "a"), ChainEntry("groq", "b")], {"openrouter": first, "groq": second}, "allow"
+    )
 
     assert (await llm.complete("t", "sys", "user", Answer, on_call)).value == 7
     assert (await llm.complete("t", "sys", "user", Answer, on_call)).value == 7
@@ -102,7 +104,9 @@ async def test_edit_applies_produces_a_diff_and_reverts(tmp_path: Path) -> None:
 
 
 def test_related_files_include_tests_that_mention_the_module(tmp_path: Path) -> None:
-    checkout = make_checkout(tmp_path, {"app/users.py": "", "tests/test_users.py": "from app import users\n", "tests/test_other.py": ""})
+    checkout = make_checkout(
+        tmp_path, {"app/users.py": "", "tests/test_users.py": "from app import users\n", "tests/test_other.py": ""}
+    )
     assert related_files(checkout, "app/users.py") == ["app/users.py", "tests/test_users.py"]
 
 
@@ -123,3 +127,10 @@ def test_pr_body_lists_each_fix_and_the_left_out_count() -> None:
     fix = VerifiedFix(1, "Raw SQL in route", "api/users.py", "Moved the query.", 12, 30)
     body = compose_body(48, [fix], failed_count=2)
     assert "### Raw SQL in route" in body and "12 tests passed" in body and "2 other fixes" in body
+
+
+async def test_edit_that_silences_the_scanner_is_rejected(tmp_path: Path) -> None:
+    checkout = make_checkout(tmp_path, {"a.py": "run(cmd, shell=True)\n"})
+    silenced = SimpleNamespace(path="a.py", find="run(cmd, shell=True)", replace="run(cmd, shell=True)  # nosec")
+    with pytest.raises(EditRejected, match="silence"):
+        await apply_edits(checkout, [silenced], allowed=["a.py"])

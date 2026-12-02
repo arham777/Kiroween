@@ -1,8 +1,9 @@
 """The whole pipeline for one run (design.md §3.3). Reads like the product description."""
 
+import dataclasses
 import time
 
-from app import sandbox
+from app import github, sandbox
 from app.agents import fixer
 from app.agents import rules as rules_agent
 from app.code_intel import checkout as repo
@@ -17,9 +18,18 @@ from app.pipeline.pull_requests import VerifiedFix, finish
 from app.pipeline.records import CallBudgetSpent, call_recorder, save_attempt, save_rules
 
 
+async def github_token_for(run: runs.Run) -> str:
+    """The connected GitHub App's token for this repo; the server's own token only for local work."""
+    settings = get_settings()
+    if run.installation_id is None:
+        return settings.github_token.get_secret_value()
+    key = settings.github_app_private_key.get_secret_value()
+    return await github.installation_token(settings.github_app_id, key, run.installation_id)
+
+
 async def run_pipeline(run: runs.Run, llm: LLM) -> None:
     settings = get_settings()
-    token = settings.github_token.get_secret_value()
+    token = await github_token_for(run)
     on_call = call_recorder(run.id)
     workdir = settings.workdir / f"run-{run.id}"
     checkout: repo.Checkout | None = None
@@ -72,7 +82,8 @@ async def run_pipeline(run: runs.Run, llm: LLM) -> None:
 
         await runs.set_stage(run, RunStage.PR, "Preparing the pull request.")
         failed = sum(1 for v in fixable if v.id not in {f.violation_id for f in fixes})
-        await finish(run, checkout, token, fixes, found=len(found), failed=failed)
+        # Installation tokens last an hour; a fresh one covers a long fix stage.
+        await finish(run, checkout, await github_token_for(run), fixes, found=len(found), failed=failed)
     except Exception as exc:
         await runs.fail(run, exc)
         raise
@@ -130,6 +141,10 @@ async def fix_one(
             f"Testing the fix for #{violation.id} in the sandbox.",
         )
         result = await sandbox.verify(image, patch.files)
+        if result.ok and await scanners.still_flagged(checkout, violation.rule_code, violation.file_path):
+            # Tests passing does not prove the weakness is gone, so the same scanner must agree.
+            note = f"Tests passed, but {violation.rule_code} still flags {violation.file_path}."
+            result = dataclasses.replace(result, ok=False, output_tail=f"{note}\n{result.output_tail}")
         await save_attempt(violation.id, attempt, patch, proposal.root_cause, result)
         if result.ok:
             await edits.keep(checkout, patch, f"fix: {violation.title} ({violation.file_path})")

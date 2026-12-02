@@ -1,19 +1,33 @@
 'use client'
 import {
+  ArrowUpRightIcon,
   CircleNotchIcon,
   CubeIcon,
   FileCodeIcon,
   GitBranchIcon,
+  GithubLogoIcon,
   GitPullRequestIcon,
   PlayCircleIcon,
   ShieldWarningIcon,
   XIcon,
 } from '@phosphor-icons/react/ssr'
 import Link from 'next/link'
-import { useActionState } from 'react'
+import { useActionState, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { routes } from '@/lib/routes'
 import { type StartRunState, startRun } from './actions'
+
+/** What the page knows about the GitHub connection, in the shape this form needs. */
+export type RepoAccess =
+  | {
+      kind: 'connected'
+      installationId: number
+      accountLogin: string
+      manageUrl: string
+      repos: { fullName: string; defaultBranch: string }[]
+    }
+  | { kind: 'disconnected' }
+  | { kind: 'token' }
 
 const PLAN = [
   {
@@ -21,16 +35,20 @@ const PLAN = [
     name: 'Ingestion',
     text: 'Clones the branch and learns your rules from README.md, CONTRIBUTING.md and .kiro/steering/.',
   },
-  { glyph: ShieldWarningIcon, name: 'Detection', text: 'Runs Semgrep and Bandit across the code.' },
+  {
+    glyph: ShieldWarningIcon,
+    name: 'Detection',
+    text: 'Runs Semgrep and Bandit with the OWASP Top 10 and secrets rules.',
+  },
   {
     glyph: FileCodeIcon,
     name: 'Patches',
-    text: 'Writes the smallest change that fixes each violation, most severe first.',
+    text: 'Finds the root cause of each violation and writes the smallest fix, most severe first.',
   },
   {
     glyph: CubeIcon,
     name: 'Sandbox',
-    text: 'Tests every patch in a container with no network, running your own tests and linter. Two retries, then it stops.',
+    text: 'Runs your own tests and linter on every patch, then re-scans it to confirm the weakness is gone. Two retries, then it stops.',
   },
   {
     glyph: GitPullRequestIcon,
@@ -38,6 +56,12 @@ const PLAN = [
     text: 'Opens one pull request on a new guardian/ branch with every fix that passed. Nothing is merged for you.',
   },
 ]
+
+const CONNECT_PROBLEMS: Record<string, string> = {
+  expired: 'That GitHub link expired. Connect again.',
+  missing: 'GitHub did not say which account was connected. Connect again.',
+  unknown: 'GitHub did not recognise that installation. Connect again.',
+}
 
 function FieldMessage({ id, error, help }: { id: string; error?: string; help: string }) {
   return (
@@ -48,9 +72,64 @@ function FieldMessage({ id, error, help }: { id: string; error?: string; help: s
   )
 }
 
-export function NewRunForm() {
+function ConnectGitHub({ problem }: { problem?: string }) {
+  return (
+    <div className="run-form">
+      {problem && CONNECT_PROBLEMS[problem] && (
+        <p className="help error" role="alert">
+          <Icon glyph={XIcon} />
+          {CONNECT_PROBLEMS[problem]}
+        </p>
+      )}
+      <p className="finding">
+        Connect GitHub and choose which repositories Guardian may work on. You can change or remove
+        its access on GitHub at any time.
+      </p>
+      <div className="form-actions">
+        {/* A plain link: the route redirects to GitHub, which a client-side navigation cannot follow. */}
+        <a className="btn btn-primary" href={routes.githubConnect}>
+          <Icon glyph={GithubLogoIcon} />
+          Connect GitHub
+        </a>
+      </div>
+    </div>
+  )
+}
+
+export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: string }) {
   const [state, action, pending] = useActionState<StartRunState, FormData>(startRun, {})
+  const firstRepo = access.kind === 'connected' ? access.repos[0] : undefined
+  const [branch, setBranch] = useState(state.values?.branch ?? firstRepo?.defaultBranch ?? 'main')
   const errors = state.fieldErrors ?? {}
+
+  const plan = (
+    <section className="well" aria-labelledby="plan-title">
+      <div className="well-head">
+        <h2 id="plan-title">What Guardian will do</h2>
+      </div>
+      <ol className="plan">
+        {PLAN.map((step) => (
+          <li key={step.name}>
+            <Icon glyph={step.glyph} />
+            <div>
+              <strong>{step.name}</strong>
+              <p>{step.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  )
+
+  if (access.kind === 'disconnected') {
+    return (
+      <div className="setup">
+        <ConnectGitHub problem={problem} />
+        {plan}
+      </div>
+    )
+  }
+
   return (
     <div className="setup">
       <form className="run-form" action={action} noValidate>
@@ -60,25 +139,68 @@ export function NewRunForm() {
             {state.message}
           </p>
         )}
+        {access.kind === 'connected' && (
+          <input type="hidden" name="installationId" value={access.installationId} />
+        )}
         <div className="field">
           <label htmlFor="f-repo">Repository</label>
-          <input
-            className="input"
-            id="f-repo"
-            name="repo"
-            type="text"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="owner/repo or a github.com link"
-            defaultValue={state.values?.repo}
-            aria-invalid={Boolean(errors.repo)}
-            aria-describedby="f-repo-msg"
-          />
-          <FieldMessage
-            id="f-repo-msg"
-            error={errors.repo}
-            help="Any repository the saved token can read."
-          />
+          {access.kind === 'connected' ? (
+            <select
+              className="input"
+              id="f-repo"
+              name="repo"
+              defaultValue={state.values?.repo ?? firstRepo?.fullName}
+              aria-invalid={Boolean(errors.repo)}
+              aria-describedby="f-repo-msg"
+              onChange={(event) => {
+                const chosen = access.repos.find((r) => r.fullName === event.target.value)
+                if (chosen) setBranch(chosen.defaultBranch)
+              }}
+            >
+              {access.repos.map((repo) => (
+                <option key={repo.fullName} value={repo.fullName}>
+                  {repo.fullName}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              className="input"
+              id="f-repo"
+              name="repo"
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="owner/repo or a github.com link"
+              defaultValue={state.values?.repo}
+              aria-invalid={Boolean(errors.repo)}
+              aria-describedby="f-repo-msg"
+            />
+          )}
+          {access.kind === 'connected' ? (
+            <p className={errors.repo ? 'help error' : 'help'} id="f-repo-msg">
+              {errors.repo ? (
+                <>
+                  <Icon glyph={XIcon} />
+                  {errors.repo}
+                </>
+              ) : (
+                <>
+                  Connected as @{access.accountLogin}. Missing a repository?{' '}
+                  <a className="text-link" href={access.manageUrl}>
+                    Change access on GitHub
+                    <Icon glyph={ArrowUpRightIcon} />
+                  </a>
+                </>
+              )}
+            </p>
+          ) : (
+            <FieldMessage
+              id="f-repo-msg"
+              error={errors.repo}
+              help="Any repository the server's token can read."
+            />
+          )}
         </div>
         <div className="field">
           <label htmlFor="f-branch">Branch</label>
@@ -89,7 +211,8 @@ export function NewRunForm() {
             type="text"
             autoComplete="off"
             spellCheck={false}
-            defaultValue={state.values?.branch ?? 'main'}
+            value={branch}
+            onChange={(event) => setBranch(event.target.value)}
             aria-invalid={Boolean(errors.branch)}
             aria-describedby="f-branch-msg"
           />
@@ -109,22 +232,7 @@ export function NewRunForm() {
           </button>
         </div>
       </form>
-      <section className="well" aria-labelledby="plan-title">
-        <div className="well-head">
-          <h2 id="plan-title">What Guardian will do</h2>
-        </div>
-        <ol className="plan">
-          {PLAN.map((step) => (
-            <li key={step.name}>
-              <Icon glyph={step.glyph} />
-              <div>
-                <strong>{step.name}</strong>
-                <p>{step.text}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-      </section>
+      {plan}
     </div>
   )
 }

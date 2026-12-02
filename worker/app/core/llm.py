@@ -84,18 +84,18 @@ class ChainLLM:
         self._entries = [e for e in entries if e.provider in clients]
         self._clients = clients
         self._data_collection = data_collection
-        # ponytail: in-memory, resets on restart; providers reset at different hours, UTC day is close enough
+        # ponytail: in-memory, per model (providers meter each model separately), resets on restart
         self._exhausted_on: dict[str, str] = {}
 
-    def _is_exhausted(self, provider: str) -> bool:
-        return self._exhausted_on.get(provider) == datetime.now(UTC).date().isoformat()
+    def _is_exhausted(self, entry: ChainEntry) -> bool:
+        return self._exhausted_on.get(f"{entry.provider}:{entry.model}") == datetime.now(UTC).date().isoformat()
 
     async def complete(self, task: str, system: str, user: str, schema: type[T], on_call: OnCall) -> T:
         instructions = (
             f"{system}\n\nReply with one JSON object only, matching this JSON Schema:\n{schema.model_json_schema()}"
         )
         for entry in self._entries:
-            if self._is_exhausted(entry.provider):
+            if self._is_exhausted(entry):
                 continue
             started = time.monotonic()
             tokens_in = tokens_out = 0
@@ -121,7 +121,7 @@ class ChainLLM:
                 result = schema.model_validate_json(_strip_fences(content))
             except openai.RateLimitError as exc:
                 if _DAILY_LIMIT.search(str(exc)):
-                    self._exhausted_on[entry.provider] = datetime.now(UTC).date().isoformat()
+                    self._exhausted_on[f"{entry.provider}:{entry.model}"] = datetime.now(UTC).date().isoformat()
                 await self._record(on_call, task, entry, started, tokens_in, tokens_out, ok=False)
                 log.warning("llm.rate_limited", provider=entry.provider, model=entry.model)
                 continue

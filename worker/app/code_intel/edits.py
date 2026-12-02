@@ -18,6 +18,14 @@ class EditRejected(Exception):
     pass
 
 
+# A fix must remove the weakness, not hide it from the scanner.
+SUPPRESSION_MARKERS = ("nosec", "nosemgrep", "noqa: S", "eslint-disable", "@ts-ignore", "type: ignore")
+
+
+def _adds_suppression(find: str, replace: str) -> str | None:
+    return next((m for m in SUPPRESSION_MARKERS if m in replace and m not in find), None)
+
+
 @dataclass(frozen=True, slots=True)
 class Patch:
     files: dict[str, str]
@@ -33,6 +41,9 @@ async def apply_edits(checkout: Checkout, edits: Sequence[EditLike], allowed: li
     for edit in edits:
         if edit.path not in allowed:
             raise EditRejected(f"The fix tried to edit {edit.path}, which is outside {allowed}.")
+        marker = _adds_suppression(edit.find, edit.replace)
+        if marker:
+            raise EditRejected(f"The fix tried to silence the scanner with '{marker}' instead of fixing the code.")
         target = checkout.root / edit.path
         if edit.path not in contents:
             originals[edit.path] = target.read_text(encoding="utf-8")

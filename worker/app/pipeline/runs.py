@@ -17,7 +17,7 @@ WITH next AS (
 UPDATE runs r SET status = 'running', stage = 'ingest', started_at = now()
 FROM next, repos p
 WHERE r.id = next.id AND p.id = r.repo_id
-RETURNING r.id, r.repo_id, p.full_name AS repo, r.branch
+RETURNING r.id, r.repo_id, p.full_name AS repo, r.branch, p.installation_id
 """
 
 _TERMINAL = {RunStatus.CLEAN, RunStatus.UNFIXED, RunStatus.READY, RunStatus.REVIEW, RunStatus.ERROR}
@@ -29,6 +29,7 @@ class Run:
     repo_id: int
     repo: str
     branch: str
+    installation_id: int | None
 
 
 async def claim() -> Run | None:

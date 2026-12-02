@@ -13,6 +13,9 @@ from app.core.process import run_process
 _SEMGREP_SEVERITY = {"ERROR": Severity.HIGH, "WARNING": Severity.MEDIUM, "INFO": Severity.LOW}
 _BANDIT_SEVERITY = {"HIGH": Severity.HIGH, "MEDIUM": Severity.MEDIUM, "LOW": Severity.LOW}
 _EXCLUDES = ["node_modules", ".venv", "dist", "build", ".next"]
+# High-confidence defaults plus OWASP Top 10 and hardcoded secrets. p/security-audit is left out on purpose:
+# its moderate-confidence rules flood a fixer with findings people would not act on.
+SEMGREP_CONFIGS = ["p/default", "p/owasp-top-ten", "p/secrets"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,6 +29,15 @@ class Finding:
     line_end: int
     explanation: str
     snippet: str
+    cwe: str | None
+
+
+def _clean_path(path: str) -> str:
+    return path.replace("\\", "/").removeprefix("./")
+
+
+def _with_cwe(cwe: str | None, message: str) -> str:
+    return f"{cwe}. {message}" if cwe else message
 
 
 async def _run_json(args: list[str], cwd: str) -> dict[str, Any]:
@@ -44,42 +56,48 @@ def _short_title(text: str) -> str:
     return first[:90]
 
 
-async def semgrep(checkout: Checkout) -> list[Finding]:
-    args = ["semgrep", "scan", "--config", "p/default", "--json", "--quiet", "--metrics", "off"]
+async def semgrep(checkout: Checkout, paths: list[str]) -> list[Finding]:
+    args = ["semgrep", "scan", "--json", "--quiet", "--metrics", "off"]
+    for config in SEMGREP_CONFIGS:
+        args += ["--config", config]
     for name in _EXCLUDES:
         args += ["--exclude", name]
-    report = await _run_json(args, str(checkout.root))
+    report = await _run_json([*args, *paths], str(checkout.root))
     findings = []
     for item in report.get("results", []):
         extra = item.get("extra", {})
         message = extra.get("message", "")
+        cwes = extra.get("metadata", {}).get("cwe") or []
+        cwe = (cwes[0] if isinstance(cwes, list) and cwes else cwes or None) or None
+        cwe = cwe.split(":")[0] if isinstance(cwe, str) else None
         findings.append(
             Finding(
                 checker="semgrep",
                 rule_code=item["check_id"].rsplit(".", 1)[-1],
                 severity=_SEMGREP_SEVERITY.get(extra.get("severity", ""), Severity.LOW),
                 title=_short_title(message),
-                file_path=item["path"],
+                file_path=_clean_path(item["path"]),
                 line_start=item["start"]["line"],
                 line_end=item["end"]["line"],
-                explanation=message,
+                explanation=_with_cwe(cwe, message),
                 snippet=extra.get("lines", ""),
+                cwe=cwe,
             )
         )
     return findings
 
 
-async def bandit(checkout: Checkout) -> list[Finding]:
-    # B101 (assert) only fires on tests and is noise for a fixer.
+async def bandit(checkout: Checkout, paths: list[str]) -> list[Finding]:
+    # B101 (assert) fires on tests; B403/B404 only say a module is imported. None gives a fixer anything to fix.
     args = [
         "bandit",
         "-r",
-        ".",
+        *paths,
         "-f",
         "json",
         "-q",
         "-s",
-        "B101",
+        "B101,B403,B404",
         "-x",
         ",".join(f"./{n}" for n in _EXCLUDES),
     ]
@@ -90,24 +108,28 @@ async def bandit(checkout: Checkout) -> list[Finding]:
         severity = _BANDIT_SEVERITY.get(item["issue_severity"], Severity.LOW)
         if severity is Severity.HIGH and item.get("issue_confidence") == "HIGH":
             severity = Severity.CRITICAL
+        cwe_id = (item.get("issue_cwe") or {}).get("id")
+        cwe = f"CWE-{cwe_id}" if cwe_id else None
         findings.append(
             Finding(
                 checker="bandit",
                 rule_code=item["test_id"],
                 severity=severity,
                 title=_short_title(item["issue_text"]),
-                file_path=item["filename"].removeprefix("./"),
+                file_path=_clean_path(item["filename"]),
                 line_start=min(lines),
                 line_end=max(lines),
-                explanation=item["issue_text"],
+                explanation=_with_cwe(cwe, item["issue_text"]),
                 snippet=item.get("code", ""),
+                cwe=cwe,
             )
         )
     return findings
 
 
-async def scan(checkout: Checkout) -> list[Finding]:
-    results = await asyncio.gather(semgrep(checkout), bandit(checkout), return_exceptions=True)
+async def scan(checkout: Checkout, paths: list[str] | None = None) -> list[Finding]:
+    targets = paths or ["."]
+    results = await asyncio.gather(semgrep(checkout, targets), bandit(checkout, targets), return_exceptions=True)
     findings: list[Finding] = []
     for result in results:
         if isinstance(result, BaseException):
@@ -119,3 +141,8 @@ async def scan(checkout: Checkout) -> list[Finding]:
     # The same line flagged by both tools is one violation.
     unique = {(f.file_path, f.line_start): f for f in sorted(findings, key=lambda f: f.checker, reverse=True)}
     return [f for f in unique.values() if (checkout.root / f.file_path).is_file()]
+
+
+async def still_flagged(checkout: Checkout, rule_code: str, file_path: str) -> bool:
+    """Re-scan one patched file: passing tests is not proof the weakness is gone (arXiv 2603.06858)."""
+    return any(f.rule_code == rule_code and f.file_path == file_path for f in await scan(checkout, [file_path]))
