@@ -3,6 +3,7 @@ export const routes = {
   runs: '/runs',
   newRun: '/runs/new',
   run: (id: number) => `/runs/${id}`,
+  runReportPdf: (id: number) => `/api/runs/${id}/report`,
   runEvents: (id: number) => `/api/runs/${id}/events`,
   githubConnect: '/api/github/connect',
   githubInstalled: '/api/github/installed',

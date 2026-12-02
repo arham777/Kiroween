@@ -3,6 +3,7 @@ import { GeistSans } from 'geist/font/sans'
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import { AppFrame } from '@/components/app-frame'
+import { OverlayProvider } from '@/providers/overlay-provider'
 import { ThemeProvider } from '@/providers/theme-provider'
 import './globals.css'
 
@@ -22,7 +23,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <body>
         <ThemeProvider>
-          <AppFrame>{children}</AppFrame>
+          <OverlayProvider>
+            <AppFrame>{children}</AppFrame>
+          </OverlayProvider>
         </ThemeProvider>
       </body>
     </html>
