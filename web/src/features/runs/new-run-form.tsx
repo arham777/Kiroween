@@ -16,6 +16,7 @@ import { useActionState, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { routes } from '@/lib/routes'
 import { type StartRunState, startRun } from './actions'
+import { BranchField } from './branch-field'
 import { NEW_RUN_FIELD } from './labels'
 
 /** What the page knows about the GitHub connection, in the shape this form needs. */
@@ -127,6 +128,7 @@ export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: 
   const [state, action, pending] = useActionState<StartRunState, FormData>(startRun, {})
   const firstRepo = access.kind === 'connected' ? access.repos[0] : undefined
   const [branch, setBranch] = useState(state.values?.branch ?? firstRepo?.defaultBranch ?? 'main')
+  const [repoName, setRepoName] = useState(state.values?.repo ?? firstRepo?.fullName ?? '')
   const errors = state.fieldErrors ?? {}
 
   const plan = <RunPlan />
@@ -164,6 +166,7 @@ export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: 
               aria-describedby="f-repo-msg"
               onChange={(event) => {
                 const chosen = access.repos.find((r) => r.fullName === event.target.value)
+                setRepoName(event.target.value)
                 if (chosen) setBranch(chosen.defaultBranch)
               }}
             >
@@ -212,26 +215,39 @@ export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: 
             />
           )}
         </div>
-        <div className="field">
-          <label htmlFor="f-branch">{NEW_RUN_FIELD.branch}</label>
-          <input
-            className="input code-input"
-            id="f-branch"
-            name="branch"
-            type="text"
-            autoComplete="off"
-            spellCheck={false}
+        {access.kind === 'connected' ? (
+          <BranchField
+            installationId={access.installationId}
+            repo={repoName}
+            defaultBranch={
+              access.repos.find((r) => r.fullName === repoName)?.defaultBranch ?? branch
+            }
             value={branch}
-            onChange={(event) => setBranch(event.target.value)}
-            aria-invalid={Boolean(errors.branch)}
-            aria-describedby="f-branch-msg"
-          />
-          <FieldMessage
-            id="f-branch-msg"
+            onChange={setBranch}
             error={errors.branch}
-            help="Guardian reads this branch and opens its pull request against it."
           />
-        </div>
+        ) : (
+          <div className="field">
+            <label htmlFor="f-branch">{NEW_RUN_FIELD.branch}</label>
+            <input
+              className="input code-input"
+              id="f-branch"
+              name="branch"
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              value={branch}
+              onChange={(event) => setBranch(event.target.value)}
+              aria-invalid={Boolean(errors.branch)}
+              aria-describedby="f-branch-msg"
+            />
+            <FieldMessage
+              id="f-branch-msg"
+              error={errors.branch}
+              help="Guardian reads this branch and opens its pull request against it."
+            />
+          </div>
+        )}
         <div className="form-actions">
           <Link className="btn btn-secondary" href={routes.runs}>
             Cancel

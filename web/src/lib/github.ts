@@ -57,3 +57,13 @@ export async function checkAccess(
     throw new Error(`GitHub answered ${branchResponse.status} for ${repo}@${branch}`)
   return { ok: true }
 }
+
+/** The repository's branch names (first 100), or null when the token cannot read the repository. */
+export async function listBranches(repo: string, token: string): Promise<string[] | null> {
+  const response = await get(`/repos/${repo}/branches?per_page=100`, token)
+  if (response.status === 404 || response.status === 401 || response.status === 403) return null
+  if (!response.ok)
+    throw new Error(`GitHub answered ${response.status} listing branches of ${repo}`)
+  const data = (await response.json()) as { name: string }[]
+  return data.map((b) => b.name)
+}
