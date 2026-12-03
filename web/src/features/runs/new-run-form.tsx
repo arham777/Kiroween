@@ -61,6 +61,7 @@ const CONNECT_PROBLEMS: Record<string, string> = {
   expired: 'That GitHub link expired. Connect again.',
   missing: 'GitHub did not say which account was connected. Connect again.',
   unknown: 'GitHub did not recognise that installation. Connect again.',
+  failed: 'Guardian could not confirm the connection with GitHub. Try again in a minute.',
 }
 
 function FieldMessage({ id, error, help }: { id: string; error?: string; help: string }) {

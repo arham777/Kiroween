@@ -14,7 +14,8 @@ const schema = z.object({
   GITHUB_APP_PRIVATE_KEY: z
     .string()
     .default('')
-    .transform((key) => key.replaceAll('\\n', '\n')),
+    // Dashboards such as Vercel keep pasted quotes as part of the value, which breaks the PEM.
+    .transform((key) => key.trim().replace(/^"|"$/g, '').replaceAll('\\n', '\n')),
   // Fallback for a developer's own repos before the app exists. Empty is fine.
   GITHUB_TOKEN: z.string().default(''),
 })
