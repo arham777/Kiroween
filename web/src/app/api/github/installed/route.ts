@@ -27,7 +27,13 @@ export async function GET(request: Request) {
 
   const installationId = Number(url.searchParams.get('installation_id'))
   if (!Number.isSafeInteger(installationId) || installationId <= 0) return back('missing')
-  if (!(await saveInstallation(installationId))) return back('unknown')
+  try {
+    if (!(await saveInstallation(installationId))) return back('unknown')
+  } catch (error) {
+    // The user gets a message on the form, not a 500 page; the cause stays in the server log.
+    console.error('GitHub installation could not be saved', error)
+    return back('failed')
+  }
   revalidatePath(routes.newRun)
   return back()
 }
