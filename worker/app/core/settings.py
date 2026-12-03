@@ -33,7 +33,8 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr | None = None
     groq_api_key: SecretStr | None = None
     aistudio_api_key: SecretStr | None = None
-    llm_data_collection: Literal["allow", "deny"] = "allow"
+    # deny: OpenRouter only routes to providers that do not keep prompts for training (private code).
+    llm_data_collection: Literal["allow", "deny"] = "deny"
     # docker: sealed containers (design.md §6). local: same checks without Docker, own test repos only.
     sandbox_mode: Literal["docker", "local"] = "docker"
     wake_port: int = 8080
