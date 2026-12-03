@@ -60,6 +60,8 @@ const PLAN = [
 
 const CONNECT_PROBLEMS: Record<string, string> = {
   expired: 'That GitHub link expired. Connect again.',
+  unverified:
+    'Guardian could not confirm this installation is yours. Start from Connect GitHub here, not from GitHub’s app page.',
   missing: 'GitHub did not say which account was connected. Connect again.',
   unknown: 'GitHub did not recognise that installation. Connect again.',
   failed: 'Guardian could not confirm the connection with GitHub. Try again in a minute.',
