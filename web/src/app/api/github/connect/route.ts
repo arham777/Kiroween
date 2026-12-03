@@ -8,9 +8,11 @@ import { routes } from '@/lib/routes'
 
 /** Starts "Connect GitHub": a one-time state value ties GitHub's redirect back to this browser. */
 export async function GET(request: Request) {
+  // Reading cookies first keeps this route request-time only; otherwise the build runs it and needs secrets.
+  const jar = await cookies()
   if (!isGitHubAppConfigured()) return NextResponse.redirect(new URL(routes.newRun, request.url))
   const state = randomBytes(24).toString('base64url')
-  ;(await cookies()).set(INSTALL_STATE_COOKIE, state, {
+  jar.set(INSTALL_STATE_COOKIE, state, {
     httpOnly: true,
     sameSite: 'lax',
     secure: new URL(request.url).protocol === 'https:',
