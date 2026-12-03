@@ -114,7 +114,7 @@ The best code is the code never written. Stop at the first rung that holds:
 
 ## 7. Git and pull requests
 
-- Branch per task: `feat/…`, `fix/…`, `chore/…`. Prefer a PR over pushing to `main`.
+- One working branch, `arham/dev`, for all work; never create other branches. Merge to `main` by PR from `arham/dev`, never by pushing to `main`.
 - Commits: Conventional Commits (`feat: add sandbox verify`), imperative, one logical change each.
 - Commit as yourself: your own GitHub account and email. NEVER a shared account or a `git -c user.name=` override.
 - NEVER commit `.env`, keys or tokens. `.env.example` lists every variable with a safe placeholder.
