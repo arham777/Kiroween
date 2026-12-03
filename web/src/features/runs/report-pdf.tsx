@@ -22,16 +22,18 @@ const C = {
   delBg: '#fcebea',
 }
 
-const FONTS = path.join(process.cwd(), 'node_modules', 'geist', 'dist', 'fonts')
+// Copies of the geist package's fonts (SIL OFL). pnpm links node_modules/geist elsewhere and Vercel's
+// file tracing does not follow that link, so the deployment only ships fonts that live in the repo.
+const FONTS = path.join(process.cwd(), 'src', 'features', 'runs', 'fonts')
 Font.register({
   family: 'Geist',
   fonts: [
-    { src: path.join(FONTS, 'geist-sans', 'Geist-Regular.ttf'), fontWeight: 400 },
-    { src: path.join(FONTS, 'geist-sans', 'Geist-Medium.ttf'), fontWeight: 500 },
-    { src: path.join(FONTS, 'geist-sans', 'Geist-SemiBold.ttf'), fontWeight: 600 },
+    { src: path.join(FONTS, 'Geist-Regular.ttf'), fontWeight: 400 },
+    { src: path.join(FONTS, 'Geist-Medium.ttf'), fontWeight: 500 },
+    { src: path.join(FONTS, 'Geist-SemiBold.ttf'), fontWeight: 600 },
   ],
 })
-Font.register({ family: 'GeistMono', src: path.join(FONTS, 'geist-mono', 'GeistMono-Regular.ttf') })
+Font.register({ family: 'GeistMono', src: path.join(FONTS, 'GeistMono-Regular.ttf') })
 // Long paths and code must not be split into syllables.
 Font.registerHyphenationCallback((word) => [word])
 
