@@ -9,15 +9,18 @@ export function ReportButton({
   report,
   pdfHref,
   fileName,
+  isPrimary,
 }: {
   report: ReactNode
   pdfHref: string
   fileName: string
+  /** Secondary once the run has a pull request: that link is the screen's one primary. */
+  isPrimary: boolean
 }) {
   const { open } = useOverlay()
   return (
     <button
-      className="btn btn-primary"
+      className={isPrimary ? 'btn btn-primary' : 'btn btn-secondary'}
       type="button"
       onClick={() =>
         open({

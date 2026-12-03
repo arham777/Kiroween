@@ -28,8 +28,8 @@ export type Connection =
     }
 
 export async function getConnection(): Promise<Connection> {
-  if (!isGitHubAppConfigured()) return { kind: 'unconfigured' }
-  const [latest] = await getDb()
+  if (!(await isGitHubAppConfigured())) return { kind: 'unconfigured' }
+  const [latest] = await (await getDb())
     .select()
     .from(githubInstallations)
     .orderBy(desc(githubInstallations.id))
@@ -45,11 +45,32 @@ export async function getConnection(): Promise<Connection> {
   }
 }
 
+export type Account =
+  | { kind: 'token' }
+  | { kind: 'disconnected' }
+  | { kind: 'connected'; login: string; manageUrl: string }
+
+/** Who the screens are scoped to, from the database only: the frame shows it on every page. */
+export async function getAccount(): Promise<Account> {
+  if (!(await isGitHubAppConfigured())) return { kind: 'token' }
+  const [latest] = await (await getDb())
+    .select()
+    .from(githubInstallations)
+    .orderBy(desc(githubInstallations.id))
+    .limit(1)
+  if (!latest) return { kind: 'disconnected' }
+  return {
+    kind: 'connected',
+    login: latest.accountLogin,
+    manageUrl: manageUrl(latest.installationId),
+  }
+}
+
 /** Saves an installation after GitHub confirms it belongs to this app. Returns false when it does not. */
 export async function saveInstallation(installationId: number): Promise<boolean> {
   const installation = await getInstallation(installationId)
   if (!installation) return false
-  await getDb()
+  await (await getDb())
     .insert(githubInstallations)
     .values({ installationId, accountLogin: installation.accountLogin })
     .onConflictDoUpdate({

@@ -53,7 +53,7 @@ pnpm only (never npm/npx/yarn/bun). Done = typecheck + lint + the touched module
 5. Config only via `lib/env.ts` / `core/settings.py`; the GitHub token is never logged, sent to the browser, or put on disk in clear. *(architecture.md §4)*
 6. The ladder before new code: skip it, stdlib, platform, installed dep, one line, then minimum code. No abstraction with one implementation. *(coding-standards.md §1–2)*
 7. Never swallow an error; expected failures are results. *(coding-standards.md §2)*
-8. UI uses tokens only (no hex, no `dark:`), no borders between containers, Phosphor icons, overlays through the one provider. *(ui-design.md §4, §8, §9, §10)*
+8. UI uses tokens only (no hex in components, no `dark:`; the tweakcn theme in `web/src/app/theme.css` is the one place colours are defined), cards use the theme border + shadow-xs, Phosphor icons, overlays through the one provider. *(ui-design.md §4, §8, §9, §10)*
 9. Never add `.kiro/` to `.gitignore`. Every worker module has pytest tests. *(architecture.md §6)*
 
 ## Working here

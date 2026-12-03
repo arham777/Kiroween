@@ -1,8 +1,11 @@
 import { GeistMono } from 'geist/font/mono'
 import { GeistSans } from 'geist/font/sans'
 import type { Metadata } from 'next'
-import type { ReactNode } from 'react'
+import { type ReactNode, Suspense } from 'react'
 import { AppFrame } from '@/components/app-frame'
+import { AccountRow } from '@/features/github/account-row'
+import { RulesCount } from '@/features/rules/rules-count'
+import { NeedsYouCount } from '@/features/runs/needs-you-count'
 import { OverlayProvider } from '@/providers/overlay-provider'
 import { ThemeProvider } from '@/providers/theme-provider'
 import './globals.css'
@@ -24,7 +27,25 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       <body>
         <ThemeProvider>
           <OverlayProvider>
-            <AppFrame>{children}</AppFrame>
+            <AppFrame
+              account={
+                <Suspense fallback={<div className="account" />}>
+                  <AccountRow />
+                </Suspense>
+              }
+              runsBadge={
+                <Suspense fallback={null}>
+                  <NeedsYouCount />
+                </Suspense>
+              }
+              rulesBadge={
+                <Suspense fallback={null}>
+                  <RulesCount />
+                </Suspense>
+              }
+            >
+              {children}
+            </AppFrame>
           </OverlayProvider>
         </ThemeProvider>
       </body>

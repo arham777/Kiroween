@@ -5,39 +5,12 @@ import { Icon } from '@/components/ui/icon'
 import { parseDiff } from './diff'
 import { DiffTable } from './diff-table'
 import type { RunDetail } from './queries'
+import { SeverityMark } from './severity-mark'
 import { JOURNEY, VIOLATION_STATUS } from './status'
 
 type Violation = RunDetail['violations'][number]
 
-const SEVERITY = {
-  critical: ['Critical', 3],
-  high: ['High', 2],
-  medium: ['Medium', 1],
-  low: ['Low', 0],
-} as const
 const CAP = 6
-
-function SeverityMark({ severity }: { severity: Violation['severity'] }) {
-  const [label, bars] = SEVERITY[severity]
-  return (
-    <span className="sev" data-sev={severity}>
-      <svg viewBox="0 0 12 12" aria-hidden="true">
-        {[0, 1, 2].map((i) => (
-          <rect
-            key={i}
-            className={i < bars ? 'on' : ''}
-            x={i * 4.5}
-            y={8 - i * 3.5}
-            width="3"
-            height={4 + i * 3.5}
-            rx="1"
-          />
-        ))}
-      </svg>
-      {label}
-    </span>
-  )
-}
 
 function Patch({ violation }: { violation: Violation }) {
   const attempt = violation.latestAttempt

@@ -323,6 +323,8 @@ Guardian is a medium-density tool: **two-line rows at 64px** (title, then path �
 
 ## 8. Separation and elevation
 
+> **v4 (2026-12-03), decided by Arham:** Guardian adopts the tweakcn "vercel" theme (`web/src/app/theme.css`, `pnpm dlx shadcn@latest add https://tweakcn.com/r/themes/vercel.json`) with amber as `--primary`. **Cards now carry a real 1px `--border` plus `--shadow-xs`**, as shadcn does; this replaces the tone-only rule below for cards (well, KPI card, stage, notice, secondary button) and the inset panel. Interactive states still change the background, never the border. Lists inside a card keep their inset rules.
+
 - **Containers separate by tone.** Frame, sheet, well, hover and active are each one step apart.
 - **Lines are allowed in exactly three places:** between rows of the same list (`--rule`, 1px, drawn as `box-shadow: inset 0 1px 0 var(--rule)`), under a tab row (1px), and the 2px gap that splits a divided strip (pipeline stages, fact strip), which is the sheet showing through, not a drawn line.
 - **Shadows are for floating things only**: menu, popover, dialog, toast, tooltip, command palette. Use `--shadow-float`. **NEVER** a shadow on a resting well, button or row.
@@ -485,7 +487,7 @@ Every component lists anatomy, sizes and **all** of its states. A component is n
 The run's five stages in one divided strip: **Ingestion → Detection → Patches → Sandbox → Pull request.**
 
 - Anatomy per stage: name (13/500) + state icon (right), value (20/500, tabular) + unit, one note line (12px `--faint`), a 4px progress bar at the **true ratio**.
-- States: `done` (check in `--positive`, bar `--muted`), `active` (rotating loader in `--amber-ink`; bar shows done in `--muted`, live in `--amber-fill`, failed in `--critical`), `waiting` (dashed circle, value `—`, empty track), `failed` (x in `--critical`, note says what failed).
+- States: `done` (check in `--positive`, bar `--muted`), `active` (rotating loader in `--amber-ink`; bar shows done in `--muted`, live in `--amber-fill`, failed in `--critical`), `waiting` (dashed circle, value `—`, empty track), `failed` (x in `--critical`, note says what failed), `not reached` (a finished run whose stage produced nothing, such as no pull request because no fix passed: `MinusCircle` in `--faint`, value `—`, the note says why). **NEVER** a check on a stage that produced nothing.
 - Stages are split by the sheet showing through a 2px gap, not by lines.
 - Values come from the data: Patches = patched / total, Sandbox = passed with failed and running in the note.
 - Phone: one stage per row, value and note side by side.
@@ -540,7 +542,10 @@ The run's five stages in one divided strip: **Ingestion → Detection → Patche
 
 ### 10.13 Sidebar and top bar
 
-- **Sidebar** 232px on `--frame`: the mark + "Guardian" (48px row, aligned with the top bar), the repository switcher (`owner/repo` with `CaretUpDown`), a full-width **New run** button (`Plus` icon, `--sheet` fill on the frame, the sidebar's only button), nav, a "Repository" group label (12px `--faint`, sentence case), the person at the bottom.
+**v4 (2026-12-03), tweakcn inset:** the sidebar sits flat on `--sidebar`; the work is one inset panel beside it (8px margin, 1px `--border`, `--shadow-xs`, radius 12, `--background`) whose sticky 56px top bar has a 1px bottom border and holds only the breadcrumb. In the sidebar, from the top: the brand; the **account card** (`--well`, 32px amber initial, `@login` 13/600, "Manage GitHub access", opens the installation settings); **New run**, full width in `--foreground`; nav groups **Workspace** (Overview, Runs) and **Security** (Rules) under 11px uppercase labels; 36px links whose icon is `--faint`, `--text` on hover and `--amber-ink` when current (via `--nav-icon`); count badges, amber for Needs you and `--well` for rules on; at the foot a **Light / Dark** segmented switch. Below 1024px the panel goes edge to edge and the sidebar folds into the menu.
+
+- **Sidebar** 232px on `--frame`: the mark + "Guardian" (48px row, aligned with the top bar), a full-width **New run** button (`Plus` icon, `--sheet` fill on the frame, the sidebar's only button), then the nav: **Overview** (`SquaresFour`), **Runs** (`PlayCircle`, with the "needs you" count), **Rules** (`ListChecks`). At the bottom, the **connected GitHub account**: a 24px initial, `@login` (13px) and "Manage access ↗" (12px `--faint`, opens GitHub in a new tab); when nothing is connected, "Not connected" with a **Connect GitHub** text link. The account row is the scope of everything on screen, so it is always visible. (The repository switcher waits until there is per-user sign-in; the Overview lists every repository instead.)
+- **Phone and tablet (< 1024px):** the sidebar folds into a `List` menu button at the left of the top bar (`aria-label="Open menu"`). It opens the same nav, New run and account row in the one overlay (§10.15), full screen on a phone; choosing a destination closes it.
 - Nav rows 32px, 8px padding, icon 16 + 10px + label 14px `--muted`. Current: `--active` fill and `--text` label with `aria-current="page"`. **NEVER** a coloured pill or a left accent bar.
 - A count on a nav item only when it is a queue to act on ("Pull requests 3").
 - **Top bar** 48px on `--frame`, no line under it: breadcrumb (left, last item `--text` 500), search centred (32px, `--sheet` fill, `Ctrl K` hint), theme toggle (right).
@@ -604,6 +609,7 @@ The top bar keeps a real search field: it is the front door to the command palet
 
 | Screen | The one question | Biggest element | Primary action |
 | --- | --- | --- | --- |
+| Overview | Is my code getting safer, and what needs me now? | The fact strip + "Needs you" list | New run |
 | Run detail (reference screen) | What did Guardian find, and which fixes are ready to ship? | Violations with their journeys | Open pull request (n) |
 | New run | Which repo, and is Guardian allowed in? | The repo + token form | Start run |
 | Runs list | Which run needs me? | Runs table, failing first | New run |
@@ -611,6 +617,33 @@ The top bar keeps a real search field: it is the front door to the command palet
 | Pull requests | What did Guardian ship, and was it merged? | PR table with checks | Open on GitHub |
 | Rules | What does Guardian think the rules are? | Rule list with source file | Edit in steering |
 | Settings | Who and what can Guardian touch? | Settings in two columns | Save per panel |
+
+### 11.2a Overview
+
+Answers **"is my code getting safer, and what needs me now?"** URL `/`; the sidebar's first item and the front door once anything has run. With no runs at all, `/` opens New run (§11.5 first run).
+
+- **Title row:** `h1` "Overview"; the finding counts what needs a person across every repository: "2 repositories. **6 pull requests waiting for review**, 1 run with no fix." Primary **New run**.
+- **v4 (2026-12-03): every block is a tweakcn card** (`--card`, 1px `--border`, `--shadow-xs`, radius 12, `--gap` 12 between cards).
+- **Four KPI cards** (`repeat(4, 1fr)`), each a link, in the tweakcn dashboard style: a faint wash rising from the foot (`--foreground` 4% into `--card`); the 14px `--muted-foreground` label with an outlined badge on the right; the 30px/600 figure (unit in 14px); then, 24px lower, a 14/500 line with its icon and a 14px `--muted-foreground` line.
+  - **Violations found**: badge "1 critical" (critical tone when above 0); "3 critical or high"; "Latest run of 2 repositories".
+  - **Fixed in sandbox**: "1 of 3", badge "33% passed" (positive tone); "No fix failed its tests" or "n fixes failed tests"; "2 skipped with no safe fix".
+  - **Pull requests**: badge "6 open"; "6 waiting for review"; "0 merged, 0 closed".
+  - **Rules learned**: badge "5 on"; "5 on, 0 off"; "From 1 file in your repositories". Links to Rules.
+  All come from the same rows as the Runs list (asserted: fixed ≤ found).
+- **Row 1, `2fr 1fr`:** **Fixes per run**, an evilcharts stacked area chart (`@evilcharts/recharts-area-chart`, Recharts) of the last 12 runs, oldest left: "Fixed in sandbox" in `--chart-2` at the bottom, "Not fixed" in `--chart-1` (amber) on top, so the top edge is everything found; gradient fill, solid 1.5px strokes, legend top right, tooltip on hover, and an `aria-label` that reads every run's figures. Beside it **By severity**: four rows, the severity mark, "n · %", a 6px meter in the severity's tone.
+- **Row 2, `2fr 1fr`:** **Needs you** (at most 4 rows, then "View all n" in the header): runs that fixed nothing, critical violations without a passing fix, PRs to review; each row an icon, a title, a 12px `--faint` line, the time and a caret, the whole row a link. Empty: "Nothing needs you. Every fix Guardian made is merged or waiting on GitHub." Beside it **Repositories**: a 32px initial mark, `owner/` in `--faint` + name, the latest run's status pill, `branch · run #n · when`, "1 of 3 fixed", and a 4px `--positive` meter.
+- **Below 1180px** the KPI cards go 2×2 and the rows stack; **below 640px** the KPI cards stack and the Needs you time hides.
+- Never name a class after a Tailwind utility (`fixed` is `position: fixed`); Tailwind scans our markup too.
+- Vendored evilcharts source lives in `web/src/components/evilcharts/` and is excluded from Biome lint; our two edits there are marked `Guardian:`.
+
+### 11.2b Run detail layout
+
+- **Title row** as §11.1. The primary is **View pull request #6** (↗, new tab) once a PR exists; **View report** is secondary.
+- **Outcome notice** directly under the title row, only when a finished run did not ship every fix. A partial run uses the neutral Notice (§11.6) with `Info`: "1 of 3 fixes shipped in pull request #6. 2 were skipped: …". A run that shipped nothing uses the outcome's own pale pair: "No fix passed, so no pull request was opened. 2 fixes were skipped: the run reached its 40-minute limit." The reason is the most common skip reason or the run's error, quoted from the data. `XCircle` + `--critical` on `--critical-bg` for failed or unfixed; nothing for runs whose fixes all shipped.
+- **Pipeline** (§10.6).
+- **Review row:** violations and their patch **side by side**, so reviewing never needs a scroll between list and diff: `minmax(320px, 400px) 1fr` with the one `--gap`. Selecting a violation swaps the patch in place; the selected row takes `--active`.
+- **Below:** the pull request card and the agent log, `1fr 1fr`, ending level (§6.2); the log scrolls inside itself at a fixed 320px. The PR card lists every violation: `Check` + title for what went in, `MinusCircle` + "Left out (skipped): title" in `--faint` for the rest, then "Open #6 on GitHub ↗".
+- **Below 1180px:** the review row stacks (list, then patch), then PR, then log.
 
 ### 11.3 Runs list
 
@@ -623,13 +656,24 @@ Answers **"which run needs me?"** A plain table on the sheet, no card around it.
 
 | Column | Line 1 | Line 2 | Align |
 | --- | --- | --- | --- |
-| Run | `#48` (14/500, the link) | `branch · sha` in Geist Mono 12 `--muted` | left |
-| Status | dot + word (Running, PR open, Run failed, Merged, No violations) | why, 12px `--faint`; a failure's reason in `--critical` | left |
+| Run | repository name (14/500, the link) with `#48` in `--faint` after it | `branch · sha` in Geist Mono 12 `--muted` | left |
+| Status | the **run status pill** (below) | why, 12px `--faint`; a failure's reason in `--critical` | left |
 | Found | count, tabular | | right |
 | Fixed | verified **/ found** (the total in `--faint`) | | right |
 | Progress | a 112px bar at the true ratio: verified `--muted`, failed `--critical`, live `--amber-fill` | | left |
 | Pull request | `#141` | Open / Merged | left |
 | When | recency ("Today 09:14", "Mon 16:02", "7 days ago") | duration | right |
+
+- **Run status pill** (22px tall, `--r-chip`, 12px/500, a 14px glyph then the word; 7:1 on its own tint, §4.2). The glyph carries the meaning, so it never depends on colour alone:
+
+| Status | Glyph | Ink on tint |
+| --- | --- | --- |
+| Queued | `CircleDashed` | `--muted` on `--well` |
+| Running | `CircleNotch` (spins; still under reduced motion) | `--text` on `--well`, the glyph `--amber-ink` (live progress, §4.3) |
+| PR ready / PR open | `GitPullRequest` | `--text` on `--active` |
+| Merged / No violations | `CheckCircle` | `--positive` on `--positive-bg` |
+| No fix passed / Run failed | `XCircle` | `--critical` on `--critical-bg` |
+| PR closed | `GitPullRequest` | `--faint` on `--well` |
 
 - **Honest values:** a run that found nothing prints `0` in Found and `—` in Fixed and Progress. A run that failed before scanning has `—` everywhere except its reason.
 - **Rows:** 1px `--rule` between rows (a real table may have lines); hover `--hover` across the row with 6px end radii; the whole row opens the run, and the run number is the real link for keyboard and screen readers.
@@ -690,6 +734,7 @@ Answers **"what does Guardian think our rules are, and where did it get them?"**
 | Checked by | Layer check, Semgrep, Bandit, Semgrep and Bandit, or "Guardian reads it" for plain-words rules. |
 | Open | Count of open violations from the latest run, tabular, right-aligned; `—` for a rule that hasn't run yet. |
 
+- **Built now (2026-12-03):** the switch, Rule with its quote, and Learned from, one table per repository under an `h2` with the repository name. "Checked by" and "Open" wait until violations record which rule they break; "Add a rule" waits until the worker checks plain-words rules. Show no column whose data does not exist yet.
 - **Switching a rule off** saves at once (stamp "Saved 17:15"), dims the name and quote to `--faint`, adds "Off from the next run" under it, and keeps focus on the switch. It never hides the row: an off rule must stay visible so it can be turned back on.
 - **Honesty about where rules live:** learned rules come from the repository; switching one off is a Guardian setting, not an edit to the file. Rules added here are labelled as living in Guardian, and the help line says how to make them permanent.
 - **Phone:** each rule becomes a stacked item: switch on the left, name and open count on line 1, the quote, then file and checker.

@@ -23,6 +23,41 @@ export const TERMINAL_STATUSES: readonly RunStatus[] = [
   'error',
 ]
 
+/** The Runs tabs (ui-design §11.3): what a person should look at first comes first. */
+export const RUN_GROUPS = {
+  running: { label: 'Running', statuses: ['queued', 'running'] },
+  'needs-you': { label: 'Needs you', statuses: ['ready', 'review', 'unfixed', 'error'] },
+  done: { label: 'Done', statuses: ['merged', 'clean', 'closed'] },
+} as const satisfies Record<string, { label: string; statuses: readonly RunStatus[] }>
+
+export type RunGroup = keyof typeof RUN_GROUPS
+
+export const NEEDS_YOU: readonly RunStatus[] = RUN_GROUPS['needs-you'].statuses
+/** Ended without shipping every fix: the run screen explains why (ui-design §11.2b). */
+export const SHORT_OF_SHIPPING: readonly RunStatus[] = ['unfixed', 'error']
+
+export function groupOf(status: RunStatus): RunGroup {
+  const groups = Object.entries(RUN_GROUPS) as [RunGroup, (typeof RUN_GROUPS)[RunGroup]][]
+  const match = groups.find(([, group]) =>
+    (group.statuses as readonly RunStatus[]).includes(status),
+  )
+  if (!match) throw new Error(`Run status ${status} belongs to no group.`)
+  return match[0]
+}
+
+/** The reason a run stopped short: its error, else the skip reason most of its violations share. */
+export function shortfallReason(
+  error: string | null,
+  skipReasons: readonly (string | null)[],
+): string | null {
+  if (error) return error
+  const tally = new Map<string, number>()
+  for (const reason of skipReasons) if (reason) tally.set(reason, (tally.get(reason) ?? 0) + 1)
+  let best: string | null = null
+  for (const [reason, count] of tally) if (!best || count > (tally.get(best) ?? 0)) best = reason
+  return best
+}
+
 export const VIOLATION_STATUS = {
   queued: 'Queued',
   patching: 'Patching',

@@ -6,6 +6,9 @@ import {
   ClockIcon,
   GitBranchIcon,
   GitCommitIcon,
+  InfoIcon,
+  MinusCircleIcon,
+  XCircleIcon,
 } from '@phosphor-icons/react/ssr'
 import { Icon } from '@/components/ui/icon'
 import { formatWhen } from '@/lib/format'
@@ -16,13 +19,30 @@ import { ReportButton } from './report-button'
 import type { Report } from './report-content'
 import { ReportView } from './report-view'
 import { RunWorkspace } from './run-workspace'
-import { TERMINAL_STATUSES } from './status'
+import { SHORT_OF_SHIPPING, shortfallReason, TERMINAL_STATUSES, VIOLATION_STATUS } from './status'
 
 const STAGE_ORDER = ['ingest', 'detect', 'fix', 'pr'] as const
-const STATE_ICON = { done: CheckIcon, active: CircleNotchIcon, waiting: CircleDashedIcon }
+const STATE_ICON = {
+  done: CheckIcon,
+  active: CircleNotchIcon,
+  waiting: CircleDashedIcon,
+  'not-reached': MinusCircleIcon,
+}
+const STATE_LABEL = {
+  done: 'done',
+  active: 'in progress',
+  waiting: 'waiting',
+  'not-reached': 'not reached',
+}
 type StageState = keyof typeof STATE_ICON
 
-function stageState(run: RunDetail, stage: (typeof STAGE_ORDER)[number]): StageState {
+function stageState(
+  run: RunDetail,
+  stage: (typeof STAGE_ORDER)[number],
+  producedNothing: boolean,
+): StageState {
+  // A finished stage that made nothing (no PR because no fix passed) never shows a check (ui-design §10.6).
+  if (TERMINAL_STATUSES.includes(run.status) && producedNothing) return 'not-reached'
   if (TERMINAL_STATUSES.includes(run.status) && run.status !== 'error') return 'done'
   if (run.status === 'queued' || !run.stage) return 'waiting'
   const current = STAGE_ORDER.indexOf(run.stage)
@@ -74,6 +94,7 @@ function Pipeline({ run }: { run: RunDetail }) {
           ? `${stats.rules} rules learned, ${stats.ingest_s ?? 0} s`
           : 'Cloning',
       bar: [['done', stats.files ? 1 : 0]],
+      empty: !stats.files,
     },
     {
       name: 'Detection',
@@ -85,6 +106,7 @@ function Pipeline({ run }: { run: RunDetail }) {
           ? `${run.violations.filter((v) => v.severity === 'critical').length} critical, ${stats.detect_s} s`
           : 'Semgrep and Bandit',
       bar: [['done', stats.found !== undefined ? 1 : 0]],
+      empty: stats.found === undefined,
     },
     {
       name: 'Patches',
@@ -96,6 +118,7 @@ function Pipeline({ run }: { run: RunDetail }) {
         ['done', patched / total],
         ['live', count('patching') / total],
       ],
+      empty: run.violations.length > 0 && patched === 0,
     },
     {
       name: 'Sandbox',
@@ -108,26 +131,34 @@ function Pipeline({ run }: { run: RunDetail }) {
         ['fail', failed / total],
         ['live', count('testing') / total],
       ],
+      empty: run.violations.length > 0 && verified + failed === 0,
     },
     {
       name: 'Pull request',
       stage: 'pr',
       value: run.prNumber ? `#${run.prNumber}` : '—',
       unit: '',
-      note: run.prUrl ? 'Opened' : `${verified} fixes ready`,
+      note: run.prUrl
+        ? 'Opened'
+        : run.status === 'clean'
+          ? 'Nothing to fix'
+          : TERMINAL_STATUSES.includes(run.status)
+            ? 'None: no fix passed'
+            : `${verified} fixes ready`,
       bar: [['done', run.prNumber ? 1 : 0]],
+      empty: !run.prNumber,
     },
   ] as const
   return (
     <section className="pipeline" aria-label="Pipeline">
       {stages.map((s) => {
-        const state = stageState(run, s.stage)
+        const state = stageState(run, s.stage, s.empty)
         return (
           <div className="stage" data-state={state} key={s.name}>
             <div className="stage-head">
               {s.name}
               <Icon glyph={STATE_ICON[state]} className="icon state-icon" />
-              <span className="visually-hidden">{state}</span>
+              <span className="visually-hidden">{STATE_LABEL[state]}</span>
             </div>
             <div className="stage-value num">
               {s.value}
@@ -188,14 +219,61 @@ function PullRequestCard({ run }: { run: RunDetail }) {
             </div>
           </div>
         </div>
+        <ul className="included" aria-label="What the pull request holds">
+          {run.violations.map((v) => (
+            <li key={v.id} className={v.status === 'verified' ? undefined : 'left'}>
+              <Icon glyph={v.status === 'verified' ? CheckIcon : MinusCircleIcon} />
+              <span>
+                {v.status === 'verified'
+                  ? v.title
+                  : `Left out (${VIOLATION_STATUS[v.status].toLowerCase()}): ${v.title}`}
+              </span>
+            </li>
+          ))}
+        </ul>
         {run.prUrl && (
-          <a className="btn btn-primary" href={run.prUrl} target="_blank" rel="noopener noreferrer">
+          <a className="text-link" href={run.prUrl} target="_blank" rel="noopener noreferrer">
+            Open #{run.prNumber} on GitHub
             <Icon glyph={ArrowUpRightIcon} />
-            View pull request #{run.prNumber}
           </a>
         )}
       </div>
     </section>
+  )
+}
+
+/** Why a run did not ship every fix, quoted from its own data (ui-design §11.2b). */
+function OutcomeNotice({ run }: { run: RunDetail }) {
+  if (!TERMINAL_STATUSES.includes(run.status)) return null
+  const found = run.violations.length
+  const verified = run.violations.filter((v) => v.status === 'verified').length
+  const isShort = SHORT_OF_SHIPPING.includes(run.status)
+  if (!isShort && verified === found) return null
+  const reason = shortfallReason(
+    run.error,
+    run.violations.map((v) => v.skipReason),
+  )
+  const skipped = run.violations.filter((v) => v.status === 'skipped').length
+  const failed = run.violations.filter((v) => v.status === 'failed').length
+  const head =
+    run.status === 'error'
+      ? 'The run stopped before it finished.'
+      : isShort
+        ? 'No fix passed, so no pull request was opened.'
+        : `${verified} of ${found} fixes shipped${run.prNumber ? ` in pull request #${run.prNumber}` : ''}.`
+  const counts = [
+    failed > 0 && `${failed} failed ${failed === 1 ? 'its' : 'their'} tests`,
+    skipped > 0 && `${skipped} ${skipped === 1 ? 'was' : 'were'} skipped`,
+  ].filter(Boolean)
+  return (
+    <div className="notice" data-tone={isShort ? 'bad' : undefined} role="status">
+      <Icon glyph={isShort ? XCircleIcon : InfoIcon} />
+      <p>
+        <strong>{head}</strong>
+        {counts.length > 0 && ` ${counts.join(', ')}.`}
+        {reason && ` ${reason}`}
+      </p>
+    </div>
   )
 }
 
@@ -225,25 +303,37 @@ export function RunDetailView({ run, report }: { run: RunDetail; report: Report 
             </span>
           </div>
         </div>
-        {report && (
-          <div className="title-actions">
+        <div className="title-actions">
+          {report && (
             <ReportButton
               report={<ReportView report={report} />}
               pdfHref={routes.runReportPdf(run.id)}
               fileName={report.fileName}
+              isPrimary={!run.prUrl}
             />
-          </div>
-        )}
+          )}
+          {run.prUrl && (
+            <a
+              className="btn btn-primary"
+              href={run.prUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <Icon glyph={ArrowUpRightIcon} />
+              View pull request #{run.prNumber}
+            </a>
+          )}
+        </div>
       </div>
+      <OutcomeNotice run={run} />
       <Pipeline run={run} />
-      <div className="workspace">
-        <div className="col">
-          <RunWorkspace violations={run.violations} />
-        </div>
-        <div className="col">
-          <PullRequestCard run={run} />
-          <LiveLog runId={run.id} isDone={TERMINAL_STATUSES.includes(run.status)} />
-        </div>
+      {/* 1152 content = 400 list + 12 gap + 740 patch; then PR and log at 570 + 12 + 570 (ui-design §11.2b) */}
+      <div className="review">
+        <RunWorkspace violations={run.violations} />
+      </div>
+      <div className="below">
+        <PullRequestCard run={run} />
+        <LiveLog runId={run.id} isDone={TERMINAL_STATUSES.includes(run.status)} />
       </div>
     </>
   )

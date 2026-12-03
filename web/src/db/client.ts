@@ -1,5 +1,6 @@
 import 'server-only'
 import { drizzle } from 'drizzle-orm/postgres-js'
+import { connection } from 'next/server'
 import postgres from 'postgres'
 import { getEnv } from '@/lib/env'
 import * as schema from './schema'
@@ -11,7 +12,10 @@ function create() {
   return drizzle(postgres(getEnv().DATABASE_URL, { max: 1, prepare: false }), { schema })
 }
 
-export function getDb() {
+// Awaiting connection() marks every database read as request-time, so the build never prerenders one
+// (and never needs DATABASE_URL); without it the env parse throws during the prerender.
+export async function getDb() {
+  await connection()
   instance ??= create()
   return instance
 }

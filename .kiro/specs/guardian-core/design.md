@@ -281,10 +281,10 @@ There is no REST API. Server components read through each feature's `queries.ts`
 
 | Feature | Queries (`queries.ts`) | Actions (`actions.ts`) |
 | --- | --- | --- |
-| `runs` | `listRuns(status?)`, `getRun(id)` (run, stats, violations with latest attempt) | `startRun({repo, branch})`: zod → `github.checkAccess` → insert `queued` → ring · `openPullRequest(runId)`: only from `ready` |
+| `runs` | `listRuns(status?)`, `getRun(id)` (run, stats, violations with latest attempt), `getOverview()` (each repository's latest run with its counts, for `/`) | `startRun({repo, branch})`: zod → `github.checkAccess` → insert `queued` → ring · `openPullRequest(runId)`: only from `ready` |
 | `violations` | `listOpenViolations()` grouped by rule | |
 | `pulls` | `listPulls()` waiting first | `refreshPullRequests()` (reads PR state from GitHub, cached 60 s) |
-| `rules` | `listRules(repoId)` | `toggleRule(id, enabled)`, `addRule(repoId, text)` |
+| `rules` | `listRules()` grouped by repository (one workspace until per-user sign-in) | `toggleRule(id, enabled)`, `addRule(repoId, text)` |
 | `settings` | `getSettings()` (token as last 3 chars only) | `updateSettings({autoOpenPr?, retries?, severities?})`, `saveToken(token)` (checks it with GitHub first), `removeToken()`, `disconnectRepo(repoId)` (deletes the token and the repo's runs; PRs on GitHub stay) |
 
 - `web/src/lib/github.ts` holds the only three GitHub calls `web` makes: `checkAccess`, `openPullRequest`, `getPullRequest`. `web/src/lib/worker.ts` holds `ringWorker()`. Plain `fetch`, no SDKs.

@@ -53,7 +53,7 @@ export async function startRun(_: StartRunState, formData: FormData): Promise<St
   const access = await checkAccess(repo, parsed.data.branch, await tokenFor(installationId))
   if (!access.ok) return { values, fieldErrors: { [access.field]: access.message } }
 
-  const db = getDb()
+  const db = await await getDb()
   let runId: number
   try {
     const [saved] = await db

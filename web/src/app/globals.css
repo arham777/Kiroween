@@ -1,7 +1,11 @@
 @import "tailwindcss";
-/* The design system, copied from the reference screens (.kiro/specs/guardian-core/design-preview.html). */
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+/* The tweakcn Vercel theme with Guardian's amber as the brand (ui-design §4). */
+@import "./theme.css";
+/* Guardian's roles, mapped onto the theme, then the screens. */
 @import "./guardian.css";
-
+@import "./screens.css";
 /* App-only adjustments: icons are spans holding two Phosphor svgs, and violation rows are buttons. */
 span.icon {
   display: inline-flex;
@@ -41,10 +45,6 @@ span.icon.theme-dark-only {
   :root:not([data-theme="light"]) span.icon.theme-light-only {
     display: none;
   }
-}
-/* No search box in the top bar yet, so the theme toggle takes the right edge itself. */
-.topbar > .icon-btn {
-  margin-left: auto;
 }
 
 /* The one overlay (providers/overlay-provider.tsx): a native modal dialog over a scrim. */
@@ -141,7 +141,7 @@ html:has(dialog[open]) {
 .report-meta,
 .report-note,
 .report-source {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 .report-h {
   margin: 0 0 var(--s2);
@@ -189,7 +189,7 @@ html:has(dialog[open]) {
   color: var(--high);
 }
 .report-badge[data-sev="low"] {
-  color: var(--muted);
+  color: var(--ink-muted);
 }
 .report-facts {
   display: flex;
@@ -198,7 +198,7 @@ html:has(dialog[open]) {
   margin: 0 0 var(--s3);
 }
 .report-facts dt {
-  color: var(--muted);
+  color: var(--ink-muted);
   font-size: 12px;
 }
 .report-facts dd {

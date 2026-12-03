@@ -57,6 +57,12 @@
           }
         }
       }
+    },
+    {
+      "includes": ["src/components/evilcharts/**"],
+      "linter": {
+        "enabled": false
+      }
     }
   ]
 }

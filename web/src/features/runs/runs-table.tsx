@@ -4,7 +4,11 @@ import { Icon } from '@/components/ui/icon'
 import { formatWhen } from '@/lib/format'
 import { routes } from '@/lib/routes'
 import { listRuns, type RunSummary } from './queries'
-import { RUN_STATUS } from './status'
+import { groupOf, RUN_GROUPS, type RunGroup } from './status'
+import { StatusPill } from './status-pill'
+
+const GROUP_ORDER = Object.keys(RUN_GROUPS) as RunGroup[]
+const isGroup = (tab: string | undefined): tab is RunGroup => tab !== undefined && tab in RUN_GROUPS
 
 function Dash() {
   return <span className="dash">—</span>
@@ -26,30 +30,73 @@ function Progress({ run }: { run: RunSummary }) {
   )
 }
 
-export async function RunsTable() {
-  const runs = await listRuns()
-  const running = runs.filter((r) => r.status === 'running' || r.status === 'queued').length
+/** Running first, then what needs a person, then done; newest first inside each (ui-design §11.3). */
+function inReadingOrder(runs: RunSummary[]): RunSummary[] {
+  const rank = (run: RunSummary) => GROUP_ORDER.indexOf(groupOf(run.status))
+  return [...runs].sort((a, b) => rank(a) - rank(b) || b.id - a.id)
+}
+
+function Tabs({ runs, current }: { runs: RunSummary[]; current: RunGroup | 'all' }) {
+  const tabs = [
+    { key: 'all', label: 'All', n: runs.length, href: routes.runs },
+    ...GROUP_ORDER.map((key) => ({
+      key,
+      label: RUN_GROUPS[key].label,
+      n: runs.filter((r) => groupOf(r.status) === key).length,
+      href: `${routes.runs}?tab=${key}`,
+    })),
+  ]
+  return (
+    <nav className="tabs runs-tabs" aria-label="Filter runs">
+      {tabs.map((tab) => (
+        <Link
+          key={tab.key}
+          className="tab"
+          href={tab.href}
+          aria-current={tab.key === current ? 'page' : undefined}
+        >
+          {tab.label}
+          <span className="n num">{tab.n}</span>
+        </Link>
+      ))}
+    </nav>
+  )
+}
+
+function Finding({ runs }: { runs: RunSummary[] }) {
+  if (runs.length === 0)
+    return <p className="finding">No runs yet. Start one to scan a repository.</p>
+  const running = runs.filter((r) => groupOf(r.status) === 'running').length
   const waiting = runs.filter((r) => r.status === 'review' || r.status === 'ready').length
+  const failed = runs.filter((r) => r.status === 'unfixed' || r.status === 'error').length
+  return (
+    <p className="finding">
+      {running} running
+      {waiting > 0 && (
+        <>
+          ,{' '}
+          <strong>
+            {waiting} pull {waiting === 1 ? 'request' : 'requests'} waiting for review
+          </strong>
+        </>
+      )}
+      {failed > 0 && `, ${failed} ${failed === 1 ? 'run' : 'runs'} with no fix`}.
+    </p>
+  )
+}
+
+export async function RunsTable({ tab }: { tab?: string }) {
+  const runs = await listRuns()
+  const current = isGroup(tab) ? tab : 'all'
+  const shown = inReadingOrder(
+    current === 'all' ? runs : runs.filter((r) => groupOf(r.status) === current),
+  )
   return (
     <>
       <div className="title-row">
         <div>
           <h1>Runs</h1>
-          <p className="finding">
-            {runs.length === 0 ? (
-              'No runs yet. Start one to scan a repository.'
-            ) : (
-              <>
-                {running} running
-                {waiting > 0 && (
-                  <>
-                    , <strong>{waiting} waiting for review</strong>
-                  </>
-                )}
-                .
-              </>
-            )}
-          </p>
+          <Finding runs={runs} />
         </div>
         <div className="title-actions">
           <Link className="btn btn-primary" href={routes.newRun}>
@@ -58,7 +105,13 @@ export async function RunsTable() {
           </Link>
         </div>
       </div>
-      {runs.length > 0 && (
+      {runs.length > 0 && <Tabs runs={runs} current={current} />}
+      {runs.length > 0 && shown.length === 0 && (
+        <div className="empty">
+          <strong>No runs here</strong>Runs move into this tab as their status changes.
+        </div>
+      )}
+      {shown.length > 0 && (
         <div className="table-frame">
           <table className="runs-table">
             <thead>
@@ -79,24 +132,22 @@ export async function RunsTable() {
               </tr>
             </thead>
             <tbody>
-              {runs.map((run) => {
-                const status = RUN_STATUS[run.status]
+              {shown.map((run) => {
+                const [owner, name] = run.repo.split('/')
                 return (
                   <tr key={run.id}>
                     <td className="c-run">
-                      <Link className="run-name num" href={routes.run(run.id)}>
-                        #{run.id}
+                      <Link className="run-name" href={routes.run(run.id)}>
+                        {name}
+                        <span className="run-no num"> #{run.id}</span>
                       </Link>
                       <span className="sub code">
-                        {run.repo} · {run.branch}
+                        {owner} · {run.branch}
                       </span>
                     </td>
                     <td className="c-status">
-                      <span className="status" data-s={status.dot}>
-                        <span className="dot" />
-                        {status.label}
-                      </span>
-                      {run.error && <span className="sub bad">{run.error}</span>}
+                      <StatusPill status={run.status} />
+                      {run.reason && <span className="sub bad">{run.reason}</span>}
                     </td>
                     <td className="c-found num">{run.found || <Dash />}</td>
                     <td className="c-fixed num">
@@ -114,7 +165,12 @@ export async function RunsTable() {
                     </td>
                     <td className="c-pr">
                       {run.prUrl ? (
-                        <a className="num text-link" href={run.prUrl}>
+                        <a
+                          className="num text-link"
+                          href={run.prUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
                           #{run.prNumber}
                         </a>
                       ) : (
@@ -127,6 +183,11 @@ export async function RunsTable() {
               })}
             </tbody>
           </table>
+          <p className="runs-count num">
+            {current === 'all'
+              ? `All ${runs.length} runs`
+              : `${shown.length} of ${runs.length} runs`}
+          </p>
         </div>
       )}
     </>

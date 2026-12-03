@@ -129,6 +129,10 @@ Built from [requirements.md](requirements.md) and [design.md](design.md). Each t
     - _R5.2_
   - [ ] 11.4 New run with first-run mode and the sample run; Runs list.
   - [ ] 11.5 Violations, Pull requests, Rules, Settings (token, retries, severities, auto-open, disconnect).
+  - [x] 11.7 Richer frame (2026-12-03): sidebar nav Overview · Runs · Rules with the connected account and the phone menu; Overview `/`; Runs tabs and status pills; run detail outcome notice, "not reached" stages and the side-by-side review row; Rules with on/off switches.
+  - [x] 11.8 v3 cards (2026-12-03): cards on a tinted canvas with shadow, designed sidebar (account card, grouped nav, counts, theme switch), Overview KPI cards with breakdowns, Fixes per run chart, By severity meters (ui-design §10.13, §11.2a).
+  - [x] 11.9 tweakcn theme (2026-12-03): shadcn init, tweakcn "vercel" tokens with amber primary in theme.css, Guardian roles aliased onto them, `.dark` class beside data-theme, inset shell, bordered cards, tweakcn KPI cards, evilcharts stacked area chart for Fixes per run (ui-design §8, §10.13, §11.2a).
+    - _ui-design §10.13, §11.2a, §11.2b, §11.3, §11.3c_
   - [ ] 11.6 Empty, loading and error states; "Waiting for the worker" after 30 s queued. Check every screen against ui-design §16.
 
 ## Ship

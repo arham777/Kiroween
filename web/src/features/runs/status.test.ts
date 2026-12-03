@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import { groupOf, RUN_GROUPS, shortfallReason } from './status'
+
+describe('groupOf', () => {
+  it('puts every run status in exactly one tab', () => {
+    const all = Object.values(RUN_GROUPS).flatMap((g) => [...g.statuses])
+    expect(new Set(all).size).toBe(all.length)
+    expect(groupOf('review')).toBe('needs-you')
+    expect(groupOf('running')).toBe('running')
+    expect(groupOf('clean')).toBe('done')
+  })
+})
+
+describe('shortfallReason', () => {
+  it('prefers the run error', () => {
+    expect(shortfallReason('Clone failed.', ['Time limit'])).toBe('Clone failed.')
+  })
+
+  it('names the skip reason most violations share', () => {
+    expect(shortfallReason(null, ['Time limit', null, 'No tests', 'Time limit'])).toBe('Time limit')
+  })
+
+  it('is null when nothing says why', () => {
+    expect(shortfallReason(null, [null, null])).toBeNull()
+  })
+})

@@ -1,4 +1,5 @@
 import 'server-only'
+import { connection } from 'next/server'
 import { z } from 'zod'
 
 // The only place web reads its environment (architecture.md §4). Parsed on first use, not at import,
@@ -25,7 +26,9 @@ export function getEnv() {
   return parsed
 }
 
-export function isGitHubAppConfigured(): boolean {
+// Request-time for the same reason as getDb: the answer must not be baked into a prerendered page.
+export async function isGitHubAppConfigured(): Promise<boolean> {
+  await connection()
   const env = getEnv()
   return Boolean(env.GITHUB_APP_ID && env.GITHUB_APP_SLUG && env.GITHUB_APP_PRIVATE_KEY)
 }

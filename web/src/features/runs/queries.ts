@@ -1,11 +1,25 @@
 import 'server-only'
-import { and, asc, desc, eq, gt, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, inArray } from 'drizzle-orm'
 import { getDb } from '@/db/client'
-import { llmCalls, patchAttempts, repos, rules, runEvents, runs, violations } from '@/db/schema'
-import { TERMINAL_STATUSES } from './status'
+import {
+  llmCalls,
+  patchAttempts,
+  repos,
+  rules,
+  runEvents,
+  runs,
+  severity as severityEnum,
+  violations,
+} from '@/db/schema'
+import { NEEDS_YOU, SHORT_OF_SHIPPING, shortfallReason, TERMINAL_STATUSES } from './status'
+
+const SEVERITIES = severityEnum.enumValues
+type Severity = (typeof SEVERITIES)[number]
+/** How many runs the Overview's chart draws, oldest on the left. */
+const HISTORY = 12
 
 export async function listRuns() {
-  const db = getDb()
+  const db = await await getDb()
   const rows = await db
     .select({ run: runs, repo: repos.fullName })
     .from(runs)
@@ -13,27 +27,91 @@ export async function listRuns() {
     .orderBy(desc(runs.id))
     .limit(100)
   const ids = rows.map((r) => r.run.id)
-  const counts = ids.length
+  const found = ids.length
     ? await db
-        .select({ runId: violations.runId, status: violations.status })
+        .select({
+          id: violations.id,
+          runId: violations.runId,
+          status: violations.status,
+          severity: violations.severity,
+          title: violations.title,
+          filePath: violations.filePath,
+          skipReason: violations.skipReason,
+        })
         .from(violations)
         .where(inArray(violations.runId, ids))
     : []
   return rows.map(({ run, repo }) => {
-    const mine = counts.filter((c) => c.runId === run.id)
+    const mine = found.filter((v) => v.runId === run.id)
     return {
       ...run,
       repo,
       found: mine.length,
-      verified: mine.filter((c) => c.status === 'verified').length,
-      failed: mine.filter((c) => c.status === 'failed').length,
-      live: mine.filter((c) => c.status === 'patching' || c.status === 'testing').length,
+      verified: mine.filter((v) => v.status === 'verified').length,
+      failed: mine.filter((v) => v.status === 'failed').length,
+      live: mine.filter((v) => v.status === 'patching' || v.status === 'testing').length,
+      skipped: mine.filter((v) => v.status === 'skipped').length,
+      bySeverity: Object.fromEntries(
+        SEVERITIES.map((level) => [level, mine.filter((v) => v.severity === level).length]),
+      ) as Record<Severity, number>,
+      criticalOpen: mine.filter((v) => v.severity === 'critical' && v.status !== 'verified'),
+      reason: SHORT_OF_SHIPPING.includes(run.status)
+        ? shortfallReason(
+            run.error,
+            mine.map((v) => v.skipReason),
+          )
+        : null,
     }
   })
 }
 
+/** Each repository's newest run, newest activity first: the Overview's rows and totals (ui-design §11.2a). */
+export async function getOverview() {
+  const [all, learned] = await Promise.all([
+    listRuns(),
+    (await getDb())
+      .select({
+        text: rules.text,
+        enabled: rules.enabled,
+        repoId: rules.repoId,
+        sourcePath: rules.sourcePath,
+      })
+      .from(rules)
+      .orderBy(asc(rules.id)),
+  ])
+  const latest = all.filter((run, index) => all.findIndex((r) => r.repoId === run.repoId) === index)
+  const sum = (pick: (run: RunSummary) => number) => latest.reduce((n, run) => n + pick(run), 0)
+  return {
+    latest,
+    hasRuns: all.length > 0,
+    found: sum((r) => r.found),
+    verified: sum((r) => r.verified),
+    failed: sum((r) => r.failed),
+    skipped: sum((r) => r.skipped),
+    bySeverity: Object.fromEntries(
+      SEVERITIES.map((level) => [level, sum((r) => r.bySeverity[level])]),
+    ) as Record<Severity, number>,
+    history: all.slice(0, HISTORY).reverse(),
+    merged: all.filter((r) => r.status === 'merged').length,
+    closed: all.filter((r) => r.status === 'closed').length,
+    pullRequests: all.filter((r) => r.prNumber !== null).length,
+    waitingReview: all.filter((r) => r.status === 'review' || r.status === 'ready'),
+    shortfalls: latest.filter((r) => SHORT_OF_SHIPPING.includes(r.status)),
+    criticalOpen: latest.flatMap((r) => r.criticalOpen.map((v) => ({ ...v, repo: r.repo }))),
+    rules: learned,
+  }
+}
+
+export async function countNeedsYou(): Promise<number> {
+  const [row] = await (await getDb())
+    .select({ n: count() })
+    .from(runs)
+    .where(inArray(runs.status, [...NEEDS_YOU]))
+  return row?.n ?? 0
+}
+
 export async function getRun(id: number) {
-  const db = getDb()
+  const db = await await getDb()
   const [row] = await db
     .select({ run: runs, repo: repos.fullName })
     .from(runs)
@@ -72,7 +150,7 @@ export type RunDetail = NonNullable<Awaited<ReturnType<typeof getRun>>>
 export type RunSummary = Awaited<ReturnType<typeof listRuns>>[number]
 
 export async function eventsAfter(runId: number, afterId: number) {
-  return getDb()
+  return (await getDb())
     .select()
     .from(runEvents)
     .where(and(eq(runEvents.runId, runId), gt(runEvents.id, afterId)))
@@ -81,13 +159,16 @@ export async function eventsAfter(runId: number, afterId: number) {
 }
 
 export async function isRunTerminal(runId: number): Promise<boolean> {
-  const [row] = await getDb().select({ status: runs.status }).from(runs).where(eq(runs.id, runId))
+  const [row] = await (await getDb())
+    .select({ status: runs.status })
+    .from(runs)
+    .where(eq(runs.id, runId))
   return !row || TERMINAL_STATUSES.includes(row.status)
 }
 
 /** Extra facts the report states: the rules the run checked and how many model calls it made. */
 export async function getReportContext(repoId: number, runId: number) {
-  const db = getDb()
+  const db = await await getDb()
   const [learned, calls] = await Promise.all([
     db
       .select({ text: rules.text, sourcePath: rules.sourcePath })
