@@ -58,6 +58,6 @@ pnpm only (never npm/npx/yarn/bun). Done = typecheck + lint + the touched module
 
 ## Working here
 
-- Start from a task in `tasks.md`; one branch and one PR per task, Conventional Commits, commit as yourself.
+- Start from a task in `tasks.md`. All work happens on the one branch `arham/dev` (never create other branches); merge to `main` by PR from `arham/dev`. Conventional Commits, commit as yourself.
 - If code and a spec disagree, stop and say which is wrong; fix the spec in the same PR when the code is right.
 - Mark deliberate shortcuts `# ponytail: <limit>, <upgrade path>`.
