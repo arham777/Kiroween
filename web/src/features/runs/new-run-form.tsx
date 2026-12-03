@@ -27,7 +27,7 @@ export type RepoAccess =
       manageUrl: string
       repos: { fullName: string; defaultBranch: string }[]
     }
-  | { kind: 'disconnected' }
+  | { kind: 'disconnected'; problem?: 'gone' }
   | { kind: 'token' }
 
 const PLAN = [
@@ -63,6 +63,7 @@ const CONNECT_PROBLEMS: Record<string, string> = {
   missing: 'GitHub did not say which account was connected. Connect again.',
   unknown: 'GitHub did not recognise that installation. Connect again.',
   failed: 'Guardian could not confirm the connection with GitHub. Try again in a minute.',
+  gone: 'GitHub no longer lets Guardian use the saved connection; the app may have been uninstalled. Connect again.',
 }
 
 function FieldMessage({ id, error, help }: { id: string; error?: string; help: string }) {

@@ -12,7 +12,8 @@ async function toRepoAccess(): Promise<RepoAccess> {
 
 async function Form({ searchParams }: { searchParams: Promise<{ github?: string }> }) {
   const [access, { github }] = await Promise.all([toRepoAccess(), searchParams])
-  return <NewRunForm access={access} problem={github} />
+  const gone = access.kind === 'disconnected' ? access.problem : undefined
+  return <NewRunForm access={access} problem={github ?? gone} />
 }
 
 export default function NewRunPage({

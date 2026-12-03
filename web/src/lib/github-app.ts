@@ -31,6 +31,9 @@ async function github(path: string, init: RequestInit & { token: string }): Prom
   })
 }
 
+/** GitHub no longer knows the installation: the app was uninstalled, or it belongs to another app. */
+export class InstallationGone extends Error {}
+
 const tokenCache = new Map<number, { token: string; expiresAt: number }>()
 
 /** A token scoped to one installation, valid for an hour; reused until five minutes before expiry. */
@@ -41,6 +44,8 @@ export async function installationToken(installationId: number): Promise<string>
     method: 'POST',
     token: appJwt(),
   })
+  if (response.status === 404)
+    throw new InstallationGone(`GitHub has no installation ${installationId} for this app`)
   if (!response.ok)
     throw new Error(
       `GitHub refused a token for installation ${installationId} (${response.status})`,
@@ -64,8 +69,15 @@ export async function getInstallation(
 
 export type InstalledRepo = { fullName: string; defaultBranch: string; isPrivate: boolean }
 
-export async function listInstalledRepos(installationId: number): Promise<InstalledRepo[]> {
-  const token = await installationToken(installationId)
+/** The repositories the installation may use, or null when the installation is gone. */
+export async function listInstalledRepos(installationId: number): Promise<InstalledRepo[] | null> {
+  let token: string
+  try {
+    token = await installationToken(installationId)
+  } catch (error) {
+    if (error instanceof InstallationGone) return null
+    throw error
+  }
   const response = await github('/installation/repositories?per_page=100', { token })
   if (!response.ok) throw new Error(`GitHub answered ${response.status} listing repositories`)
   const data = (await response.json()) as {
