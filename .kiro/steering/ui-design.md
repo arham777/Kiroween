@@ -437,7 +437,7 @@ Every component lists anatomy, sizes and **all** of its states. A component is n
 - Pressed: `transform: scale(.98)` for 120ms.
 - Focus: 2px `--amber-ink` outline, 2px offset.
 - Disabled: `--well` fill, `--faint` label, `cursor: not-allowed`, **and** a tooltip or adjacent text that says why ("No verified fixes yet").
-- Loading: keep the width, swap the icon for a rotating `loader-circle`, label stays ("Opening…").
+- Loading: keep the width and the fill, swap the icon for a rotating `CircleNotch`, label says what is happening ("Opening…", "Preparing PDF…"), `aria-busy="true"`. **MUST** ignore further clicks until the work ends (disabled plus a ref guard for a click that lands before the re-render), then return to the normal label. A failure is shown next to the button in `--critical`, and the button works again. This applies to every button that waits on the server: Start run, Download PDF, rule switches.
 - A count belongs inside the button when it scopes the action: "Open pull request **3**" (tally on a 12% ink tint).
 - Labels are verbs that name the result: "Open pull request", "Stop run", "Retry with tests in context". **NEVER** "Submit", "OK", "Click here".
 - Touch (`pointer: coarse`): min height 44px.

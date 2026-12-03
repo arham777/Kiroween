@@ -6,14 +6,17 @@ import { toggleRule } from './actions'
 export function RuleSwitch({ id, name, enabled }: { id: number; name: string; enabled: boolean }) {
   const [isOn, setOptimistic] = useOptimistic(enabled)
   const [problem, setProblem] = useState<string | null>(null)
-  const [, startTransition] = useTransition()
+  const [saving, startTransition] = useTransition()
 
-  const flip = () =>
+  // A second click while saving would send a second toggle racing the first.
+  const flip = () => {
+    if (saving) return
     startTransition(async () => {
       setOptimistic(!isOn)
       const result = await toggleRule(id, !isOn)
       setProblem(result.ok ? null : result.message)
     })
+  }
 
   return (
     <>
@@ -23,6 +26,7 @@ export function RuleSwitch({ id, name, enabled }: { id: number; name: string; en
         role="switch"
         aria-checked={isOn}
         aria-label={name}
+        aria-busy={saving}
         onClick={flip}
       >
         <span />
