@@ -76,3 +76,8 @@ export const JOURNEY: Record<keyof typeof VIOLATION_STATUS, readonly string[]> =
   failed: ['done', 'done', 'fail', ''],
   skipped: ['done', '', '', ''],
 }
+
+/** Found is a real count once there are findings or the scan finished clean; before that it is `—` (ui-design §11.3). */
+export function hasFoundCount(status: RunStatus, found: number): boolean {
+  return found > 0 || status === 'clean'
+}

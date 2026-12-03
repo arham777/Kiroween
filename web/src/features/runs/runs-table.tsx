@@ -4,7 +4,7 @@ import { Icon } from '@/components/ui/icon'
 import { formatWhen } from '@/lib/format'
 import { routes } from '@/lib/routes'
 import { listRuns, type RunSummary } from './queries'
-import { groupOf, RUN_GROUPS, type RunGroup } from './status'
+import { groupOf, hasFoundCount, RUN_GROUPS, type RunGroup } from './status'
 import { StatusPill } from './status-pill'
 
 const GROUP_ORDER = Object.keys(RUN_GROUPS) as RunGroup[]
@@ -156,7 +156,9 @@ export async function RunsTable({ tab }: { tab?: string }) {
                       <StatusPill status={run.status} />
                       {run.reason && <span className="sub bad">{run.reason}</span>}
                     </td>
-                    <td className="c-found num">{run.found || <Dash />}</td>
+                    <td className="c-found num">
+                      {hasFoundCount(run.status, run.found) ? run.found : <Dash />}
+                    </td>
                     <td className="c-fixed num">
                       {run.found ? (
                         <>

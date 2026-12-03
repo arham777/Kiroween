@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupOf, RUN_GROUPS, shortfallReason } from './status'
+import { groupOf, hasFoundCount, RUN_GROUPS, shortfallReason } from './status'
 
 describe('groupOf', () => {
   it('puts every run status in exactly one tab', () => {
@@ -22,5 +22,22 @@ describe('shortfallReason', () => {
 
   it('is null when nothing says why', () => {
     expect(shortfallReason(null, [null, null])).toBeNull()
+  })
+})
+
+describe('hasFoundCount', () => {
+  it('prints 0 for a clean run (ui-design §11.3 honest values)', () => {
+    expect(hasFoundCount('clean', 0)).toBe(true)
+  })
+
+  it('is a dash before the scan has a count, or when the run failed first', () => {
+    expect(hasFoundCount('queued', 0)).toBe(false)
+    expect(hasFoundCount('running', 0)).toBe(false)
+    expect(hasFoundCount('error', 0)).toBe(false)
+  })
+
+  it('prints any count the scan found', () => {
+    expect(hasFoundCount('running', 3)).toBe(true)
+    expect(hasFoundCount('error', 2)).toBe(true)
   })
 })
