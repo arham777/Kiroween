@@ -710,3 +710,7 @@ a.tab {
     padding: var(--s3) var(--s4);
   }
 }
+/* Live progress is one of amber's six places (ui-design §4.3) */
+.meter[data-tone="live"] i {
+  background: var(--amber-fill);
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { groupOf, hasFoundCount, RUN_GROUPS, shortfallReason } from './status'
+import { groupOf, hasFoundCount, progressText, RUN_GROUPS, shortfallReason } from './status'
 
 describe('groupOf', () => {
   it('puts every run status in exactly one tab', () => {
@@ -39,5 +39,24 @@ describe('hasFoundCount', () => {
   it('prints any count the scan found', () => {
     expect(hasFoundCount('running', 3)).toBe(true)
     expect(hasFoundCount('error', 2)).toBe(true)
+  })
+})
+
+describe('progressText', () => {
+  const run = { found: 0, verified: 0, failed: 0, skipped: 0 }
+
+  it('says what an unfinished run is doing', () => {
+    expect(progressText({ ...run, status: 'queued' })).toBe('Waiting for the worker')
+    expect(progressText({ ...run, status: 'running' })).toBe('Scanning the repository')
+  })
+
+  it('counts every violation that is settled, passed or not', () => {
+    expect(progressText({ status: 'running', found: 7, verified: 2, failed: 1, skipped: 0 })).toBe(
+      'Fixing 3 of 7',
+    )
+  })
+
+  it('is null once the run is finished', () => {
+    expect(progressText({ ...run, status: 'review' })).toBeNull()
   })
 })

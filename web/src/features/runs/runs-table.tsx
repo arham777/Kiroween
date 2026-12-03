@@ -1,10 +1,18 @@
 import { PlusIcon } from '@phosphor-icons/react/ssr'
 import Link from 'next/link'
+import { AutoRefresh } from '@/components/ui/auto-refresh'
 import { Icon } from '@/components/ui/icon'
 import { formatWhen } from '@/lib/format'
 import { routes } from '@/lib/routes'
 import { listRuns, type RunSummary } from './queries'
-import { groupOf, hasFoundCount, RUN_GROUPS, type RunGroup } from './status'
+import {
+  groupOf,
+  hasFoundCount,
+  isUnfinished,
+  LIST_REFRESH_MS,
+  RUN_GROUPS,
+  type RunGroup,
+} from './status'
 import { StatusPill } from './status-pill'
 
 const GROUP_ORDER = Object.keys(RUN_GROUPS) as RunGroup[]
@@ -116,6 +124,7 @@ export async function RunsTable({ tab }: { tab?: string }) {
   )
   return (
     <>
+      {runs.some((run) => isUnfinished(run.status)) && <AutoRefresh everyMs={LIST_REFRESH_MS} />}
       <div className="title-row">
         <div>
           <h1>Runs</h1>

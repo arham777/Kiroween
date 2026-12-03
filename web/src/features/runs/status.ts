@@ -81,3 +81,24 @@ export const JOURNEY: Record<keyof typeof VIOLATION_STATUS, readonly string[]> =
 export function hasFoundCount(status: RunStatus, found: number): boolean {
   return found > 0 || status === 'clean'
 }
+
+type Progress = {
+  status: RunStatus
+  found: number
+  verified: number
+  failed: number
+  skipped: number
+}
+
+/** How far an unfinished run has got, in words; null once the run is finished. */
+export function progressText(run: Progress): string | null {
+  if (run.status === 'queued') return 'Waiting for the worker'
+  if (run.status !== 'running') return null
+  if (run.found === 0) return 'Scanning the repository'
+  return `Fixing ${run.verified + run.failed + run.skipped} of ${run.found}`
+}
+
+/** How often a list screen re-reads while a run on it is unfinished; the run page streams instead. */
+export const LIST_REFRESH_MS = 5000
+
+export const isUnfinished = (status: RunStatus) => groupOf(status) === 'running'

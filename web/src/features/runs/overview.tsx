@@ -10,6 +10,7 @@ import {
 } from '@phosphor-icons/react/ssr'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
+import { AutoRefresh } from '@/components/ui/auto-refresh'
 import { Icon } from '@/components/ui/icon'
 import { formatWhen } from '@/lib/format'
 import { routes } from '@/lib/routes'
@@ -17,6 +18,7 @@ import { FixesChart } from './fixes-chart'
 import { KPI_LABEL, OVERVIEW_CARD } from './labels'
 import type { getOverview, RunSummary } from './queries'
 import { SeverityMark } from './severity-mark'
+import { isUnfinished, LIST_REFRESH_MS, progressText } from './status'
 import { StatusPill } from './status-pill'
 
 type Overview = Awaited<ReturnType<typeof getOverview>>
@@ -200,6 +202,8 @@ function Repositories({ runs }: { runs: RunSummary[] }) {
         {runs.map((run) => {
           const [owner, name] = run.repo.split('/')
           const share = run.found ? (run.verified / run.found) * 100 : 0
+          const progress = progressText(run)
+          const settled = run.verified + run.failed + run.skipped
           return (
             <li key={run.repoId}>
               <Link className="repo-row" href={routes.run(run.id)}>
@@ -219,12 +223,19 @@ function Repositories({ runs }: { runs: RunSummary[] }) {
                       <code>{run.branch}</code> · run #{run.id} · {formatWhen(run.createdAt)}
                     </span>
                     <span className="num">
-                      {run.found ? `${run.verified} of ${run.found} fixed` : 'Nothing found'}
+                      {progress ??
+                        (run.found ? `${run.verified} of ${run.found} fixed` : 'Nothing found')}
                     </span>
                   </span>
-                  <span className="meter" data-tone="good">
-                    <i style={{ width: `${share}%` }} />
-                  </span>
+                  {progress ? (
+                    <span className="meter" data-tone="live">
+                      <i style={{ width: `${run.found ? (settled / run.found) * 100 : 0}%` }} />
+                    </span>
+                  ) : (
+                    <span className="meter" data-tone="good">
+                      <i style={{ width: `${share}%` }} />
+                    </span>
+                  )}
                 </span>
               </Link>
             </li>
@@ -315,6 +326,9 @@ function NeedsYou({ overview }: { overview: Overview }) {
 export function OverviewView({ overview }: { overview: Overview }) {
   return (
     <>
+      {overview.latest.some((run) => isUnfinished(run.status)) && (
+        <AutoRefresh everyMs={LIST_REFRESH_MS} />
+      )}
       <div className="title-row">
         <div>
           <h1>Overview</h1>
