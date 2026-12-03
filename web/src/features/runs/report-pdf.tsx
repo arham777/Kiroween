@@ -130,42 +130,44 @@ const keepIndent = (code: string) =>
 function Finding({ item }: { item: ReportFinding }) {
   return (
     <View style={s.card}>
-      {/* Long findings may continue on the next page, but never leave their heading behind alone. */}
-      <View style={s.cardHead} minPresenceAhead={120}>
-        <Text style={[s.badge, BADGE[item.severity]]}>{item.severityLabel}</Text>
-        <Text style={s.cardTitle}>
-          {item.number}. {item.title}
-        </Text>
-      </View>
-      <View style={s.facts}>
-        <View style={s.fact}>
-          <Text style={s.factLabel}>Weakness</Text>
-          {item.cweUrl ? (
-            <Link src={item.cweUrl} style={[s.factValue, s.link]}>
-              {item.cwe}
-            </Link>
-          ) : (
-            <Text style={s.factValue}>—</Text>
-          )}
-        </View>
-        <View style={s.fact}>
-          <Text style={s.factLabel}>Where</Text>
-          <Text style={s.mono}>{item.location}</Text>
-        </View>
-        <View style={s.fact}>
-          <Text style={s.factLabel}>Found by</Text>
-          <Text style={s.factValue}>{item.foundBy}</Text>
-        </View>
-        <View style={s.fact}>
-          <Text style={s.factLabel}>Result</Text>
-          <Text
-            style={[
-              s.factValue,
-              { color: item.isFixed ? C.positive : C.critical, fontWeight: 600 },
-            ]}
-          >
-            {item.result}
+      {/* Long findings may continue on the next page; the heading and its facts row move as one block. */}
+      <View wrap={false}>
+        <View style={s.cardHead}>
+          <Text style={[s.badge, BADGE[item.severity]]}>{item.severityLabel}</Text>
+          <Text style={s.cardTitle}>
+            {item.number}. {item.title}
           </Text>
+        </View>
+        <View style={s.facts}>
+          <View style={s.fact}>
+            <Text style={s.factLabel}>Weakness</Text>
+            {item.cweUrl ? (
+              <Link src={item.cweUrl} style={[s.factValue, s.link]}>
+                {item.cwe}
+              </Link>
+            ) : (
+              <Text style={s.factValue}>—</Text>
+            )}
+          </View>
+          <View style={s.fact}>
+            <Text style={s.factLabel}>Where</Text>
+            <Text style={s.mono}>{item.location}</Text>
+          </View>
+          <View style={s.fact}>
+            <Text style={s.factLabel}>Found by</Text>
+            <Text style={s.factValue}>{item.foundBy}</Text>
+          </View>
+          <View style={s.fact}>
+            <Text style={s.factLabel}>Result</Text>
+            <Text
+              style={[
+                s.factValue,
+                { color: item.isFixed ? C.positive : C.critical, fontWeight: 600 },
+              ]}
+            >
+              {item.result}
+            </Text>
+          </View>
         </View>
       </View>
       <Text style={s.paragraph}>
@@ -254,7 +256,9 @@ export function ReportPdf({ report }: { report: Report }) {
             <Text style={s.h2}>Repository rules checked</Text>
             {report.rules.map((rule) => (
               <Text key={rule.text} style={s.rule}>
-                • {rule.text} <Text style={s.ruleSource}>({rule.sourcePath})</Text>
+                • {rule.text}{' '}
+                {/* One string: the PDF engine may break between JSX text pieces and add a hyphen, "(-". */}
+                <Text style={s.ruleSource}>{`(${rule.sourcePath})`}</Text>
               </Text>
             ))}
           </View>
