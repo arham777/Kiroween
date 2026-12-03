@@ -14,6 +14,7 @@ import { Icon } from '@/components/ui/icon'
 import { formatWhen } from '@/lib/format'
 import { routes } from '@/lib/routes'
 import { FixesChart } from './fixes-chart'
+import { KPI_LABEL, OVERVIEW_CARD } from './labels'
 import type { getOverview, RunSummary } from './queries'
 import { SeverityMark } from './severity-mark'
 import { StatusPill } from './status-pill'
@@ -96,7 +97,7 @@ function Kpis({ overview }: { overview: Overview }) {
   return (
     <section className="kpis" aria-label="Totals">
       <Kpi
-        label="Violations found"
+        label={KPI_LABEL.found}
         badge={`${bySeverity.critical} critical`}
         badgeTone={bySeverity.critical > 0 ? 'bad' : undefined}
         value={found}
@@ -106,7 +107,7 @@ function Kpis({ overview }: { overview: Overview }) {
         href={routes.runs}
       />
       <Kpi
-        label="Fixed in sandbox"
+        label={KPI_LABEL.fixed}
         badge={`${passRate}% passed`}
         badgeTone={passRate > 0 ? 'good' : undefined}
         value={verified}
@@ -117,7 +118,7 @@ function Kpis({ overview }: { overview: Overview }) {
         href={routes.runs}
       />
       <Kpi
-        label="Pull requests"
+        label={KPI_LABEL.pulls}
         badge={`${waiting} open`}
         value={overview.pullRequests}
         lead={`${waiting} waiting for review`}
@@ -126,7 +127,7 @@ function Kpis({ overview }: { overview: Overview }) {
         href={`${routes.runs}?tab=needs-you`}
       />
       <Kpi
-        label="Rules learned"
+        label={KPI_LABEL.rules}
         badge={`${rulesOn} on`}
         value={rules.length}
         lead={`${rulesOn} on, ${rules.length - rulesOn} off`}
@@ -167,7 +168,7 @@ const SEVERITY_ROWS = ['critical', 'high', 'medium', 'low'] as const
 function BySeverity({ overview }: { overview: Overview }) {
   const total = overview.found
   return (
-    <Card id="sev-title" title="By severity" aside="Latest runs">
+    <Card id="sev-title" title={OVERVIEW_CARD.severity} aside="Latest runs">
       <ul className="sev-bars">
         {SEVERITY_ROWS.map((level) => {
           const n = overview.bySeverity[level]
@@ -194,7 +195,7 @@ function BySeverity({ overview }: { overview: Overview }) {
 
 function Repositories({ runs }: { runs: RunSummary[] }) {
   return (
-    <Card id="repos-title" title="Repositories" aside={plural(runs.length, 'repo', 'repos')}>
+    <Card id="repos-title" title={OVERVIEW_CARD.repos} aside={plural(runs.length, 'repo', 'repos')}>
       <ul className="repo-list">
         {runs.map((run) => {
           const [owner, name] = run.repo.split('/')
@@ -277,7 +278,7 @@ function NeedsYou({ overview }: { overview: Overview }) {
   return (
     <Card
       id="needs-title"
-      title="Needs you"
+      title={OVERVIEW_CARD.needs}
       aside={
         needs.length > 0 && (
           <Link className="text-link" href={`${routes.runs}?tab=needs-you`}>
@@ -331,7 +332,11 @@ export function OverviewView({ overview }: { overview: Overview }) {
       </div>
       <Kpis overview={overview} />
       <div className="overview-row">
-        <Card id="chart-title" title="Fixes per run" aside={`Last ${overview.history.length} runs`}>
+        <Card
+          id="chart-title"
+          title={OVERVIEW_CARD.chart}
+          aside={`Last ${overview.history.length} runs`}
+        >
           <FixesChart
             points={overview.history.map((run) => ({
               run: `#${run.id}`,

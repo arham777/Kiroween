@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { parseDiff } from './diff'
 import { DiffTable } from './diff-table'
+import { RUN_CARD } from './labels'
 import type { RunDetail } from './queries'
 import { SeverityMark } from './severity-mark'
 import { JOURNEY, VIOLATION_STATUS } from './status'
@@ -16,7 +17,7 @@ function Patch({ violation }: { violation: Violation }) {
   const attempt = violation.latestAttempt
   const head = (
     <div className="well-head">
-      <h2 id="p-title">Patch</h2>
+      <h2 id="p-title">{RUN_CARD.patch}</h2>
       <div className="patch-file">
         <Icon glyph={FileCodeIcon} />
         <code>{violation.filePath}</code>
@@ -87,7 +88,7 @@ export function RunWorkspace({ violations }: { violations: Violation[] }) {
     <>
       <section className="well" aria-labelledby="v-title">
         <div className="well-head">
-          <h2 id="v-title">Violations</h2>
+          <h2 id="v-title">{RUN_CARD.violations}</h2>
           <div className="aside">Sorted by severity</div>
         </div>
         {violations.length === 0 ? (

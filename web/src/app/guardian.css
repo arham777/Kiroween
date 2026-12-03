@@ -2290,7 +2290,8 @@ a.btn {
 .field + .field {
   margin-top: var(--s5);
 }
-.field label {
+.field label,
+.field .label {
   font-size: 13px;
   font-weight: 500;
 }
@@ -2611,4 +2612,23 @@ a.btn {
     animation: none !important;
     transition: none !important;
   }
+}
+
+/* =====================================================================
+   LOADING (ui-design §11.6): the final layout, values as flat track bars, no shimmer
+   ===================================================================== */
+.skel {
+  display: inline-block;
+  max-width: 100%;
+  vertical-align: middle;
+  border-radius: var(--r-chip);
+  background: var(--track);
+}
+.loading [data-skeleton] {
+  pointer-events: none;
+}
+.loading .skel-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
 }

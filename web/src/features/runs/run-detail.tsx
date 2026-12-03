@@ -13,6 +13,7 @@ import {
 import { Icon } from '@/components/ui/icon'
 import { formatWhen } from '@/lib/format'
 import { routes } from '@/lib/routes'
+import { RUN_CARD, STAGE_NAMES } from './labels'
 import { LiveLog } from './live-log'
 import type { RunDetail } from './queries'
 import { ReportButton } from './report-button'
@@ -85,7 +86,7 @@ function Pipeline({ run }: { run: RunDetail }) {
   const failed = count('failed')
   const stages = [
     {
-      name: 'Ingestion',
+      name: STAGE_NAMES[0],
       stage: 'ingest',
       value: stats.files ?? '—',
       unit: 'files',
@@ -97,7 +98,7 @@ function Pipeline({ run }: { run: RunDetail }) {
       empty: !stats.files,
     },
     {
-      name: 'Detection',
+      name: STAGE_NAMES[1],
       stage: 'detect',
       value: stats.found ?? '—',
       unit: 'violations',
@@ -109,7 +110,7 @@ function Pipeline({ run }: { run: RunDetail }) {
       empty: stats.found === undefined,
     },
     {
-      name: 'Patches',
+      name: STAGE_NAMES[2],
       stage: 'fix',
       value: patched,
       unit: `of ${run.violations.length}`,
@@ -121,7 +122,7 @@ function Pipeline({ run }: { run: RunDetail }) {
       empty: run.violations.length > 0 && patched === 0,
     },
     {
-      name: 'Sandbox',
+      name: STAGE_NAMES[3],
       stage: 'fix',
       value: verified,
       unit: 'passed',
@@ -134,7 +135,7 @@ function Pipeline({ run }: { run: RunDetail }) {
       empty: run.violations.length > 0 && verified + failed === 0,
     },
     {
-      name: 'Pull request',
+      name: STAGE_NAMES[4],
       stage: 'pr',
       value: run.prNumber ? `#${run.prNumber}` : '—',
       unit: '',
@@ -186,7 +187,7 @@ function PullRequestCard({ run }: { run: RunDetail }) {
   return (
     <section className="well" aria-labelledby="pr-heading">
       <div className="well-head">
-        <h2 id="pr-heading">Pull request</h2>
+        <h2 id="pr-heading">{RUN_CARD.pullRequest}</h2>
         <div className="aside">{run.prUrl ? 'Open' : 'Draft'}</div>
       </div>
       <div className="pr-body">

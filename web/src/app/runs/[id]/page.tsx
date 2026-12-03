@@ -3,6 +3,7 @@ import { Suspense } from 'react'
 import { getReportContext, getRun } from '@/features/runs/queries'
 import { buildReport } from '@/features/runs/report-content'
 import { RunDetailView } from '@/features/runs/run-detail'
+import { RunSkeleton } from '@/features/runs/skeletons'
 import { TERMINAL_STATUSES } from '@/features/runs/status'
 
 async function RunLoader({ params }: { params: Promise<{ id: string }> }) {
@@ -20,7 +21,7 @@ async function RunLoader({ params }: { params: Promise<{ id: string }> }) {
 export default function RunPage({ params }: { params: Promise<{ id: string }> }) {
   return (
     <main className="sheet">
-      <Suspense fallback={<p className="finding">Loading the run…</p>}>
+      <Suspense fallback={<RunSkeleton />}>
         <RunLoader params={params} />
       </Suspense>
     </main>
