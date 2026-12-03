@@ -70,6 +70,7 @@ async def run_pipeline(run: runs.Run, llm: LLM) -> None:
         await log_line(run.id, RunStage.DETECT, f"Found {len(found)} violations.")
 
         fixes: list[VerifiedFix] = []
+        skipped = 0
         fixable = [v for v in found if v.status == ViolationStatus.QUEUED]
         if fixable:
             await runs.set_stage(run, RunStage.FIX, "Preparing the sandbox and fixing violations, most severe first.")
@@ -81,6 +82,7 @@ async def run_pipeline(run: runs.Run, llm: LLM) -> None:
                     ensure_time_left(deadline)
                     fix = await fix_one(checkout, violation, image, llm, rule_texts, on_call)
                 except (LLMExhausted, CallBudgetSpent, RunTimeSpent) as exc:
+                    skipped = len(fixable) - index
                     for left in fixable[index:]:
                         await violations.set_status(
                             left,
@@ -94,9 +96,17 @@ async def run_pipeline(run: runs.Run, llm: LLM) -> None:
                     fixes.append(fix)
 
         await runs.set_stage(run, RunStage.PR, "Preparing the pull request.")
-        failed = sum(1 for v in fixable if v.id not in {f.violation_id for f in fixes})
         # Installation tokens last an hour; a fresh one covers a long fix stage.
-        await finish(run, checkout, await github_token_for(run), fixes, found=len(found), failed=failed)
+        await finish(
+            run,
+            checkout,
+            await github_token_for(run),
+            fixes,
+            found=len(found),
+            failed=len(fixable) - len(fixes) - skipped,
+            skipped=skipped,
+            sealed=settings.sandbox_mode == "docker",
+        )
     except Exception as exc:
         await runs.fail(run, exc)
         raise

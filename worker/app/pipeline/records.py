@@ -13,8 +13,16 @@ class CallBudgetSpent(Exception):
 
 
 async def save_rules(repo_id: int, rules: list[LearnedRule]) -> list[str]:
-    """Insert new rules and return every enabled rule's text, so a user's toggles survive re-learning."""
+    """Replace the repo's learned rules with this run's and return every enabled rule's text.
+
+    The model words the same rule differently each run, so keeping old rows would pile up near-copies.
+    Rules a user turned off stay, so their choice survives re-learning.
+    """
     async with db.transaction() as conn:
+        await conn.execute(
+            "DELETE FROM rules WHERE repo_id = %s AND enabled AND NOT (text = ANY(%s))",
+            (repo_id, [rule.text for rule in rules]),
+        )
         for rule in rules:
             await conn.execute(
                 "INSERT INTO rules (repo_id, text, source_path, quote) VALUES (%s, %s, %s, %s)"

@@ -1076,6 +1076,15 @@ code,
 .diff tr.ctx {
   color: var(--muted);
 }
+.diff tr.file th {
+  padding: var(--s1) var(--s3);
+  text-align: left;
+  font-weight: 600;
+  color: var(--text);
+}
+.diff tr.file:not(:first-child) th {
+  padding-top: var(--s4);
+}
 .diff tr.add .sign,
 .diff tr.add .ln {
   color: var(--diff-add-ink);

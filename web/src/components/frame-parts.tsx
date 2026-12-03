@@ -54,7 +54,8 @@ export function ThemeToggle() {
     <button
       className="icon-btn"
       type="button"
-      aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
+      // One label for both themes: the server can't know the theme, so a theme-dependent label breaks hydration.
+      aria-label="Switch theme"
       onClick={() => setTheme(isDark ? 'light' : 'dark')}
     >
       <Icon glyph={MoonIcon} className="icon theme-light-only" />

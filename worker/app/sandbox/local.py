@@ -22,13 +22,23 @@ def _venv_python(work: Path) -> Path:
     return work / _VENV / scripts / ("python.exe" if sys.platform == "win32" else "python")
 
 
+def _uv() -> str:
+    uv = shutil.which("uv")
+    if uv is None:
+        raise RuntimeError("SANDBOX_MODE=local needs uv on PATH (the worker's own toolchain).")
+    return uv
+
+
 def _localise(command: list[str], work: Path) -> list[str]:
     """Point python, pip and ruff at the private venv; resolve other tools (npm.cmd on Windows) on PATH."""
     python = str(_venv_python(work))
     head, *rest = command
     if head == "python":
         return [python, *rest]
-    if head in {"pip", "ruff", "pytest"}:
+    if head == "pip":
+        # uv's shared download cache turns a ~50 s pip install into seconds; Docker mode keeps a clean pip.
+        return [_uv(), "pip", *[arg for arg in rest if arg != "--no-cache-dir"], "--python", python]
+    if head in {"ruff", "pytest"}:
         return [python, "-m", head, *rest]
     return [shutil.which(head) or head, *rest]
 
@@ -46,7 +56,7 @@ def _run(command: list[str], work: Path) -> tuple[int, str]:
 def prepare(root: Path, plan: Plan) -> Path:
     work = Path(tempfile.mkdtemp(prefix="guardian-local-"))
     shutil.copytree(root, work, ignore=_COPY_IGNORE, dirs_exist_ok=True)
-    subprocess.run([sys.executable, "-m", "venv", str(work / _VENV)], check=True, capture_output=True)  # noqa: S603
+    subprocess.run([_uv(), "venv", "--python", sys.executable, str(work / _VENV)], check=True, capture_output=True)  # noqa: S603
     for command in plan.install:
         code, output = _run(command, work)
         if code != 0:

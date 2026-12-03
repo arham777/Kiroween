@@ -19,6 +19,7 @@ from app.core.llm import CallRecord, ChainEntry, ChainLLM, LLMExhausted, parse_c
 from app.main import is_authorised
 from app.pipeline.pull_requests import VerifiedFix, compose_body
 from app.pipeline.run import RunTimeSpent, ensure_time_left
+from app.sandbox import local
 from app.sandbox.commands import plan_for
 
 
@@ -129,8 +130,17 @@ def test_doorbell_accepts_only_the_exact_secret() -> None:
 
 def test_pr_body_lists_each_fix_and_the_left_out_count() -> None:
     fix = VerifiedFix(1, "Raw SQL in route", "api/users.py", "Moved the query.", 12, 30)
-    body = compose_body(48, [fix], failed_count=2)
-    assert "### Raw SQL in route" in body and "12 tests passed" in body and "2 other fixes" in body
+    body = compose_body(48, [fix], failed_count=2, skipped_count=0, sealed=True)
+    assert "### Raw SQL in route" in body and "12 tests passed" in body and "2 other fixes failed" in body
+    assert "no network" in body and "not attempted" not in body
+
+
+def test_pr_body_tells_skipped_from_failed_and_local_from_sealed() -> None:
+    fix = VerifiedFix(7, "Shell call", "app/backup.py", "Used an argument list.", 4, 2)
+    body = compose_body(8, [fix], failed_count=0, skipped_count=2, sealed=False)
+    assert "2 other violations were not attempted" in body
+    assert "failed the sandbox" not in body
+    assert "local test mode (not a sealed container)" in body and "no network" not in body
 
 
 async def test_edit_that_silences_the_scanner_is_rejected(tmp_path: Path) -> None:
@@ -152,3 +162,11 @@ def test_run_time_limit_stops_only_after_the_deadline() -> None:
     ensure_time_left(time.monotonic() + 60)
     with pytest.raises(RunTimeSpent, match="40-minute time limit"):
         ensure_time_left(time.monotonic() - 1)
+
+
+def test_local_sandbox_installs_with_uv_and_its_cache(tmp_path: Path) -> None:
+    command = local._localise(["pip", "install", "--no-cache-dir", "-r", "requirements.txt"], tmp_path)
+    assert Path(command[0]).stem == "uv"
+    assert command[1:4] == ["pip", "install", "-r"]
+    assert "--no-cache-dir" not in command
+    assert command[-2] == "--python" and ".guardian-venv" in command[-1]

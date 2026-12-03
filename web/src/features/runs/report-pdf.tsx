@@ -43,6 +43,8 @@ const s = StyleSheet.create({
     fontSize: 10,
     color: C.text,
     lineHeight: 1.5,
+    // Geist's fi/fl ligatures carry no text mapping, so copied or searched text would read "fxed".
+    fontFeatureSettings: { liga: false },
   },
   brand: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
   brandMark: {
@@ -90,6 +92,14 @@ const s = StyleSheet.create({
   diffLine: { width: 24, color: C.muted, fontFamily: 'GeistMono', fontSize: 7.5 },
   diffSign: { width: 10, fontFamily: 'GeistMono', fontSize: 8 },
   diffCode: { flex: 1, fontFamily: 'GeistMono', fontSize: 8 },
+  diffFile: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    fontFamily: 'GeistMono',
+    fontSize: 8,
+    color: C.text,
+  },
+  diffFileNext: { marginTop: 6 },
   rule: { marginBottom: 3 },
   ruleSource: { color: C.muted },
   footer: {
@@ -170,17 +180,24 @@ function Finding({ item }: { item: ReportFinding }) {
       )}
       {item.diff.length > 0 && (
         <View style={s.diff}>
-          {item.diff.map((row, index) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: diff rows are static for a given attempt
-            <View key={index} style={[s.diffRow, { backgroundColor: ROW_BG[row.kind] }]}>
-              <Text style={s.diffLine}>{row.oldLine ?? ''}</Text>
-              <Text style={s.diffLine}>{row.newLine ?? ''}</Text>
-              <Text style={s.diffSign}>
-                {row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ' '}
+          {item.diff.map((row, index) =>
+            row.kind === 'file' ? (
+              // biome-ignore lint/suspicious/noArrayIndexKey: diff rows are static for a given attempt
+              <Text key={index} style={[s.diffFile, index > 0 ? s.diffFileNext : {}]}>
+                {row.code}
               </Text>
-              <Text style={s.diffCode}>{keepIndent(row.code)}</Text>
-            </View>
-          ))}
+            ) : (
+              // biome-ignore lint/suspicious/noArrayIndexKey: diff rows are static for a given attempt
+              <View key={index} style={[s.diffRow, { backgroundColor: ROW_BG[row.kind] }]}>
+                <Text style={s.diffLine}>{row.oldLine ?? ''}</Text>
+                <Text style={s.diffLine}>{row.newLine ?? ''}</Text>
+                <Text style={s.diffSign}>
+                  {row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ' '}
+                </Text>
+                <Text style={s.diffCode}>{keepIndent(row.code)}</Text>
+              </View>
+            ),
+          )}
         </View>
       )}
       {item.checked && (

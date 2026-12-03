@@ -1,3 +1,4 @@
+import { DiffTable } from './diff-table'
 import type { Report, ReportFinding } from './report-content'
 
 // The on-screen report. Same data as the PDF (report-content.ts), styled with the app's own tokens.
@@ -50,23 +51,7 @@ function Finding({ item }: { item: ReportFinding }) {
         </p>
       )}
       {item.diff.length > 0 && (
-        <div className="diff">
-          <table aria-label={`Change for finding ${item.number}`}>
-            <tbody>
-              {item.diff.map((row, index) => (
-                // biome-ignore lint/suspicious/noArrayIndexKey: diff rows are static for a given attempt
-                <tr className={row.kind} key={index}>
-                  <td className="ln">{row.oldLine ?? ''}</td>
-                  <td className="ln">{row.newLine ?? ''}</td>
-                  <td className="sign">
-                    {row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ''}
-                  </td>
-                  <td className="code-cell">{row.code}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DiffTable rows={item.diff} label={`Change for finding ${item.number}`} />
       )}
       {item.checked && (
         <p>
