@@ -1,14 +1,19 @@
 import 'server-only'
-import { getEnv } from '@/lib/env'
+import { getEnv, isGitHubAppConfigured } from '@/lib/env'
 import { installationToken } from '@/lib/github-app'
 
 const API = 'https://api.github.com'
 
 export type AccessCheck = { ok: true } | { ok: false; field: 'repo' | 'branch'; message: string }
 
-/** The connected GitHub App installation's token, or the server's fallback token for local work. */
+/**
+ * The connected GitHub App installation's token, or the server's own token for local work only.
+ * With the App set up, a run without an installation is a tampered form: it gets no token, so
+ * `checkAccess` asks the person to connect GitHub instead of lending them the server's access.
+ */
 export async function tokenFor(installationId: number | null): Promise<string> {
-  return installationId ? installationToken(installationId) : getEnv().GITHUB_TOKEN
+  if (installationId) return installationToken(installationId)
+  return (await isGitHubAppConfigured()) ? '' : getEnv().GITHUB_TOKEN
 }
 
 async function get(path: string, token: string): Promise<Response> {
