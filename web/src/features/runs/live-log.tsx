@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { formatClock } from '@/lib/format'
 import { routes } from '@/lib/routes'
+import { RUN_CARD } from './labels'
 
 type LogLine = { id: number; at: string; stage: string | null; message: string }
 
@@ -81,7 +82,7 @@ export function LiveLog({ runId, isDone }: { runId: number; isDone: boolean }) {
   return (
     <section className="well log" aria-labelledby="log-title">
       <div className="well-head">
-        <h2 id="log-title">Agent log</h2>
+        <h2 id="log-title">{RUN_CARD.log}</h2>
         <div className="aside">
           {streaming ? (
             <span className="live">

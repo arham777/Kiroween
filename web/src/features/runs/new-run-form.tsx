@@ -16,6 +16,7 @@ import { useActionState, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { routes } from '@/lib/routes'
 import { type StartRunState, startRun } from './actions'
+import { NEW_RUN_FIELD } from './labels'
 
 /** What the page knows about the GitHub connection, in the shape this form needs. */
 export type RepoAccess =
@@ -26,7 +27,7 @@ export type RepoAccess =
       manageUrl: string
       repos: { fullName: string; defaultBranch: string }[]
     }
-  | { kind: 'disconnected' }
+  | { kind: 'disconnected'; problem?: 'gone' }
   | { kind: 'token' }
 
 const PLAN = [
@@ -62,6 +63,7 @@ const CONNECT_PROBLEMS: Record<string, string> = {
   missing: 'GitHub did not say which account was connected. Connect again.',
   unknown: 'GitHub did not recognise that installation. Connect again.',
   failed: 'Guardian could not confirm the connection with GitHub. Try again in a minute.',
+  gone: 'GitHub no longer lets Guardian use the saved connection; the app may have been uninstalled. Connect again.',
 }
 
 function FieldMessage({ id, error, help }: { id: string; error?: string; help: string }) {
@@ -97,13 +99,9 @@ function ConnectGitHub({ problem }: { problem?: string }) {
   )
 }
 
-export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: string }) {
-  const [state, action, pending] = useActionState<StartRunState, FormData>(startRun, {})
-  const firstRepo = access.kind === 'connected' ? access.repos[0] : undefined
-  const [branch, setBranch] = useState(state.values?.branch ?? firstRepo?.defaultBranch ?? 'main')
-  const errors = state.fieldErrors ?? {}
-
-  const plan = (
+/** The five stages Guardian runs; static, so the loading layout shows it as it is. */
+export function RunPlan() {
+  return (
     <section className="well" aria-labelledby="plan-title">
       <div className="well-head">
         <h2 id="plan-title">What Guardian will do</h2>
@@ -121,6 +119,15 @@ export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: 
       </ol>
     </section>
   )
+}
+
+export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: string }) {
+  const [state, action, pending] = useActionState<StartRunState, FormData>(startRun, {})
+  const firstRepo = access.kind === 'connected' ? access.repos[0] : undefined
+  const [branch, setBranch] = useState(state.values?.branch ?? firstRepo?.defaultBranch ?? 'main')
+  const errors = state.fieldErrors ?? {}
+
+  const plan = <RunPlan />
 
   if (access.kind === 'disconnected') {
     return (
@@ -144,7 +151,7 @@ export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: 
           <input type="hidden" name="installationId" value={access.installationId} />
         )}
         <div className="field">
-          <label htmlFor="f-repo">Repository</label>
+          <label htmlFor="f-repo">{NEW_RUN_FIELD.repo}</label>
           {access.kind === 'connected' ? (
             <select
               className="input"
@@ -204,7 +211,7 @@ export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: 
           )}
         </div>
         <div className="field">
-          <label htmlFor="f-branch">Branch</label>
+          <label htmlFor="f-branch">{NEW_RUN_FIELD.branch}</label>
           <input
             className="input code-input"
             id="f-branch"

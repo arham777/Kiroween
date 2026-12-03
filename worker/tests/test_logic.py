@@ -13,7 +13,7 @@ from pydantic import BaseModel
 
 from app.code_intel.checkout import Checkout, related_files
 from app.code_intel.edits import EditRejected, apply_edits, revert
-from app.code_intel.scanners import _rated
+from app.code_intel.scanners import Finding, _rated, _short_title, merge_duplicates
 from app.core.enums import Severity
 from app.core.llm import CallRecord, ChainEntry, ChainLLM, LLMExhausted, parse_chain
 from app.main import is_authorised
@@ -170,3 +170,33 @@ def test_local_sandbox_installs_with_uv_and_its_cache(tmp_path: Path) -> None:
     assert command[1:4] == ["pip", "install", "-r"]
     assert "--no-cache-dir" not in command
     assert command[-2] == "--python" and ".guardian-venv" in command[-1]
+
+
+def _finding(checker: str, rule: str, line: int, severity: Severity, cwe: str | None) -> Finding:
+    return Finding(checker, rule, severity, "t", "app/accounts.py", line, line, f"{rule} message.", "", cwe)
+
+
+def test_two_tools_on_one_sql_injection_become_one_violation() -> None:
+    bandit = _finding("bandit", "B608", 15, Severity.HIGH, "CWE-89")
+    semgrep = _finding("semgrep", "sqlalchemy-execute-raw-query", 16, Severity.HIGH, "CWE-89")
+    [merged] = merge_duplicates([semgrep, bandit])
+    assert (merged.checker, merged.line_start, merged.line_end) == ("bandit", 15, 16)
+    assert "Also reported by semgrep sqlalchemy-execute-raw-query at line 16." in merged.explanation
+
+
+def test_different_weaknesses_or_distant_lines_stay_separate() -> None:
+    sql = _finding("bandit", "B608", 15, Severity.HIGH, "CWE-89")
+    shell = _finding("bandit", "B602", 16, Severity.CRITICAL, "CWE-78")
+    far = _finding("semgrep", "raw-query", 40, Severity.HIGH, "CWE-89")
+    assert len(merge_duplicates([sql, shell, far])) == 3
+
+
+def test_long_titles_are_cut_at_a_word_with_an_ellipsis() -> None:
+    message = (
+        "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can result in SQL Injection"
+    )
+    assert (
+        _short_title(message)
+        == "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can…"
+    )
+    assert _short_title("Short message. More detail.") == "Short message"

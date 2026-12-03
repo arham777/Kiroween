@@ -2,6 +2,7 @@ import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
 import { OverviewView } from '@/features/runs/overview'
 import { getOverview } from '@/features/runs/queries'
+import { OverviewSkeleton } from '@/features/runs/skeletons'
 import { routes } from '@/lib/routes'
 
 async function OverviewLoader() {
@@ -14,7 +15,7 @@ async function OverviewLoader() {
 export default function OverviewPage() {
   return (
     <main className="sheet">
-      <Suspense fallback={<p className="finding">Loading the overview…</p>}>
+      <Suspense fallback={<OverviewSkeleton />}>
         <OverviewLoader />
       </Suspense>
     </main>

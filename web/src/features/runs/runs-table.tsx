@@ -10,6 +10,29 @@ import { StatusPill } from './status-pill'
 const GROUP_ORDER = Object.keys(RUN_GROUPS) as RunGroup[]
 const isGroup = (tab: string | undefined): tab is RunGroup => tab !== undefined && tab in RUN_GROUPS
 
+/** The column headings, shared with the loading layout. */
+export function RunsHead() {
+  return (
+    <thead>
+      <tr>
+        <th scope="col">Run</th>
+        <th scope="col">Status</th>
+        <th scope="col" className="num">
+          Found
+        </th>
+        <th scope="col" className="num">
+          Fixed
+        </th>
+        <th scope="col">Progress</th>
+        <th scope="col">Pull request</th>
+        <th scope="col" className="num">
+          Started
+        </th>
+      </tr>
+    </thead>
+  )
+}
+
 function Dash() {
   return <span className="dash">—</span>
 }
@@ -114,23 +137,7 @@ export async function RunsTable({ tab }: { tab?: string }) {
       {shown.length > 0 && (
         <div className="table-frame">
           <table className="runs-table">
-            <thead>
-              <tr>
-                <th scope="col">Run</th>
-                <th scope="col">Status</th>
-                <th scope="col" className="num">
-                  Found
-                </th>
-                <th scope="col" className="num">
-                  Fixed
-                </th>
-                <th scope="col">Progress</th>
-                <th scope="col">Pull request</th>
-                <th scope="col" className="num">
-                  Started
-                </th>
-              </tr>
-            </thead>
+            <RunsHead />
             <tbody>
               {shown.map((run) => {
                 const [owner, name] = run.repo.split('/')

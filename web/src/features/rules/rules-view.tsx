@@ -1,6 +1,21 @@
 import { listRules } from './queries'
 import { RuleSwitch } from './rule-switch'
 
+/** The column headings, shared with the loading layout. */
+export function RulesHead() {
+  return (
+    <thead>
+      <tr>
+        <th scope="col">
+          <span className="visually-hidden">On</span>
+        </th>
+        <th scope="col">Rule</th>
+        <th scope="col">Learned from</th>
+      </tr>
+    </thead>
+  )
+}
+
 function Finding({ total, on, files }: { total: number; on: number; files: number }) {
   if (total === 0)
     return (
@@ -40,15 +55,7 @@ export async function RulesView() {
             <span className="n num">{group.rules.length}</span>
           </h2>
           <table className="rules-table">
-            <thead>
-              <tr>
-                <th scope="col">
-                  <span className="visually-hidden">On</span>
-                </th>
-                <th scope="col">Rule</th>
-                <th scope="col">Learned from</th>
-              </tr>
-            </thead>
+            <RulesHead />
             <tbody>
               {group.rules.map((rule) => (
                 <tr key={rule.id} data-off={rule.enabled ? undefined : ''}>

@@ -1,8 +1,9 @@
 'use client'
-import { DownloadSimpleIcon, FileTextIcon } from '@phosphor-icons/react/ssr'
+import { FileTextIcon } from '@phosphor-icons/react/ssr'
 import type { ReactNode } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { useOverlay } from '@/providers/overlay-provider'
+import { PdfDownloadButton } from './pdf-download-button'
 
 /** Opens the run's report in the app-wide overlay, with the PDF download in its header. */
 export function ReportButton({
@@ -25,13 +26,7 @@ export function ReportButton({
       onClick={() =>
         open({
           title: 'Security report',
-          actions: (
-            // The route answers with Content-Disposition: attachment, so the PDF downloads directly.
-            <a className="btn btn-primary btn-sm" href={pdfHref} download={fileName}>
-              <Icon glyph={DownloadSimpleIcon} />
-              Download PDF
-            </a>
-          ),
+          actions: <PdfDownloadButton href={pdfHref} fileName={fileName} />,
           body: report,
         })
       }

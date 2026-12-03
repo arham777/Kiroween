@@ -1,6 +1,7 @@
 import { Suspense } from 'react'
 import { getConnection } from '@/features/github/connection'
 import { NewRunForm, type RepoAccess } from '@/features/runs/new-run-form'
+import { NewRunFormSkeleton } from '@/features/runs/skeletons'
 
 async function toRepoAccess(): Promise<RepoAccess> {
   const connection = await getConnection()
@@ -11,7 +12,8 @@ async function toRepoAccess(): Promise<RepoAccess> {
 
 async function Form({ searchParams }: { searchParams: Promise<{ github?: string }> }) {
   const [access, { github }] = await Promise.all([toRepoAccess(), searchParams])
-  return <NewRunForm access={access} problem={github} />
+  const gone = access.kind === 'disconnected' ? access.problem : undefined
+  return <NewRunForm access={access} problem={github ?? gone} />
 }
 
 export default function NewRunPage({
@@ -30,7 +32,7 @@ export default function NewRunPage({
           </p>
         </div>
       </div>
-      <Suspense fallback={<p className="finding">Checking your GitHub connection…</p>}>
+      <Suspense fallback={<NewRunFormSkeleton />}>
         <Form searchParams={searchParams} />
       </Suspense>
     </main>

@@ -1,18 +1,44 @@
 # Guardian
 
-Guardian connects to a GitHub repository, learns the repository's own rules, finds code that breaks them, writes the smallest fix, runs the repository's tests and a re-scan on each fix in a Docker container with no network, and opens one pull request with every fix that passed.
+Guardian connects to a GitHub repository, learns the repository's own rules, finds code that breaks them, writes the smallest fix, runs the repository's tests and a re-scan on each fix, and opens one pull request with every fix that passed. Nothing is merged for you.
 
-Built for Kiroween 2026 (Frankenstein track): deterministic static analysis (Semgrep, Bandit) + LLM agents + Docker sandbox verification + GitHub automation.
+Built for Kiroween 2026 (Frankenstein track): deterministic static analysis (Semgrep, Bandit) + LLM agents + sandboxed verification + GitHub automation, stitched into one pipeline.
+
+**Live:** https://kiroween-phi.vercel.app
+
+## Try it
+
+1. Open https://kiroween-phi.vercel.app/runs/new.
+2. The workspace is already connected to [arham777/guardian-demo](https://github.com/arham777/guardian-demo), a small Python project with planted security bugs (shell injection, SQL injection, a hardcoded password). Keep `main` and choose **Start run**.
+3. Watch the run page: ingestion, detection, patches, sandbox and pull request fill in live, with the agent log underneath. A run on the demo repo takes about 3–6 minutes.
+4. When it finishes, open the pull request on GitHub, or choose **View report** and **Download PDF** for the full security report.
+
+To try your own repository, choose **Connect GitHub** (or **Manage GitHub access**) and pick it. Guardian currently has one shared workspace, so the last connected account is the one shown.
 
 ## How it works
 
 ```
-web/      Next.js (Vercel): screens, server actions, live log stream (SSE)
-worker/   Python: clone → learn rules → scan → fix → verify in sandbox → push + PR
-Postgres  the only link between them (Neon); web rings the worker with POST /wake
+web/      Next.js 16 on Vercel: screens, server actions, live log stream (SSE), PDF report
+worker/   Python on an Oracle Cloud VM: clone → learn rules → scan → fix → verify → push + PR
+Postgres  Neon; the only link between them. web rings the worker with POST /wake (Tailscale Funnel)
 ```
 
-Full design: [.kiro/specs/guardian-core/design.md](.kiro/specs/guardian-core/design.md). Requirements, tasks and steering live in [.kiro/](.kiro/).
+1. **Ingest.** Shallow clone of the branch. One model call reads README.md, CONTRIBUTING.md and `.kiro/steering/` and turns them into rules, each with its source.
+2. **Detect.** Semgrep (OWASP Top 10 and secrets rules) and Bandit, normalised into one list with CWE, file, line and severity.
+3. **Patch.** For each violation, most severe first, the fixer model gets the file, the files that import it and the repository's rules, and returns search/replace edits limited to that file and its tests.
+4. **Verify.** The repository's own tests and linter run on the patched code, then the same scanner re-checks the file and must stop reporting the problem. Fixes that hide a finding (for example with `# nosec`) are rejected. Up to two retries, with the failure fed back to the fixer.
+5. **Pull request.** One branch `guardian/…`, one commit per verified fix, one pull request.
+
+Full design: [.kiro/specs/guardian-core/design.md](.kiro/specs/guardian-core/design.md).
+
+## Deployment (all free tiers)
+
+| Part | Where |
+| --- | --- |
+| Web | Vercel Hobby, root `web/` |
+| Database | Neon Postgres (pooled URL for web, direct URL for the worker) |
+| Worker | Oracle Cloud Always Free VM (Ubuntu 24.04), systemd service, reached through Tailscale Funnel with no open ports |
+| Models | A chain of free providers (OpenRouter `:free`, Groq, Google AI Studio), tried in order |
 
 ## Run it locally
 
@@ -26,20 +52,18 @@ cd web && pnpm install && DATABASE_URL=postgresql://guardian:guardian@localhost:
 pnpm run dev                            # http://localhost:3000
 ```
 
-Every model provider is a free tier (OpenRouter `:free`, Groq, Google AI Studio), tried in order.
-
 ## Connect GitHub
 
 Guardian works through a GitHub App. On **New run**, choose **Connect GitHub**, pick the repositories it may fix, and the pull requests come from the app's bot account. Tokens are one-hour installation tokens, kept only in memory and never written to the database. Without the app (`GITHUB_APP_*` empty), a local `GITHUB_TOKEN` is used for your own repositories.
 
 ## Sandbox modes
 
-- `SANDBOX_MODE=docker` (default, used live): each fix is tested in a container with `network_mode="none"` and CPU, memory and time limits.
-- `SANDBOX_MODE=local`: the same checks in a local venv, without Docker. Not sealed: use it only on your own test repositories.
+- `SANDBOX_MODE=docker`: each fix is tested in a container with `network_mode="none"` and CPU, memory and time limits. Needs a machine with Docker and enough memory.
+- `SANDBOX_MODE=local`: the same checks in a local virtual environment, without Docker. Not sealed, so only for repositories you trust. **The live worker uses this mode**, because the free 1 GB Oracle VM cannot run Docker builds; every report says which mode verified it.
 
 ## Report
 
-Each run has a **Report** button on its page. It shows the findings, the fixes that passed, what was skipped and why, and downloads the same report as a PDF.
+Each run has a **View report** button. It shows the findings, the fixes that passed, what was skipped and why, the repository rules that were checked, and downloads the same report as a PDF.
 
 ## Checks
 
@@ -50,7 +74,11 @@ cd worker && uv run mypy app && uv run ruff check && uv run pytest
 
 ## How Kiro was used
 
-Specs (`.kiro/specs/guardian-core/`: requirements, design, tasks) and steering (`.kiro/steering/`: architecture, coding standards, UI design system) were written first and drive every file. Claude Code implemented tasks against them. See the Devpost write-up for details.
+- **Specs** ([.kiro/specs/guardian-core/](.kiro/specs/guardian-core/)): requirements in EARS form (R1–R5), the system design with correctness properties, and the task list, written first. Every feature started from a task there.
+- **Steering** ([.kiro/steering/](.kiro/steering/)): architecture rules (layers, what may import what), coding standards, and the UI design system. Every file in `web/` and `worker/` follows them.
+- **Hooks** ([.kiro/hooks/](.kiro/hooks/)): typecheck on every save of a web file and the worker's tests on every save of a worker file, so code from any tool is checked against the spec straight away.
+
+Third-party tools: Claude Code implemented tasks against the Kiro specs and steering.
 
 ## License
 

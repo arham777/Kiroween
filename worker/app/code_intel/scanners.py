@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from app.code_intel.checkout import Checkout
@@ -16,6 +16,8 @@ _EXCLUDES = ["node_modules", ".venv", "dist", "build", ".next"]
 # High-confidence defaults plus OWASP Top 10 and hardcoded secrets. p/security-audit is left out on purpose:
 # its moderate-confidence rules flood a fixer with findings people would not act on.
 SEMGREP_CONFIGS = ["p/default", "p/owasp-top-ten", "p/secrets"]
+TITLE_MAX_CHARS = 90
+NEAR_LINES = 3
 
 
 @dataclass(frozen=True, slots=True)
@@ -75,7 +77,10 @@ async def _run_json(args: list[str], cwd: str) -> dict[str, Any]:
 
 def _short_title(text: str) -> str:
     first = text.strip().split(". ")[0].rstrip(".")
-    return first[:90]
+    if len(first) <= TITLE_MAX_CHARS:
+        return first
+    # Cut at a word boundary; the full message stays in the explanation.
+    return first[: TITLE_MAX_CHARS - 1].rsplit(" ", 1)[0].rstrip(" ,;:") + "…"
 
 
 async def semgrep(checkout: Checkout, paths: list[str]) -> list[Finding]:
@@ -149,8 +154,37 @@ async def bandit(checkout: Checkout, paths: list[str]) -> list[Finding]:
     return findings
 
 
-async def scan(checkout: Checkout, paths: list[str] | None = None) -> list[Finding]:
-    targets = paths or ["."]
+def _same_problem(a: Finding, b: Finding) -> bool:
+    if a.file_path != b.file_path:
+        return False
+    if a.line_start == b.line_start:
+        return True
+    # One weakness often spans a few lines: Bandit flags where the SQL is built, Semgrep where it runs.
+    near = a.line_start <= b.line_end + NEAR_LINES and b.line_start <= a.line_end + NEAR_LINES
+    return near and a.cwe is not None and a.cwe == b.cwe
+
+
+def merge_duplicates(findings: list[Finding]) -> list[Finding]:
+    """One violation per problem: the most severe finding stays and names the other tools that saw it."""
+    ordered = sorted(findings, key=lambda f: (SEVERITY_ORDER[f.severity], f.file_path, f.line_start, f.checker))
+    kept: list[Finding] = []
+    for finding in ordered:
+        index = next((i for i, k in enumerate(kept) if _same_problem(k, finding)), None)
+        if index is None:
+            kept.append(finding)
+            continue
+        first = kept[index]
+        kept[index] = replace(
+            first,
+            line_start=min(first.line_start, finding.line_start),
+            line_end=max(first.line_end, finding.line_end),
+            explanation=f"{first.explanation} Also reported by {finding.checker} {finding.rule_code}"
+            f" at line {finding.line_start}.",
+        )
+    return kept
+
+
+async def _scan_all(checkout: Checkout, targets: list[str]) -> list[Finding]:
     results = await asyncio.gather(semgrep(checkout, targets), bandit(checkout, targets), return_exceptions=True)
     findings: list[Finding] = []
     for result in results:
@@ -160,11 +194,15 @@ async def scan(checkout: Checkout, paths: list[str] | None = None) -> list[Findi
         findings += result
     if all(isinstance(r, BaseException) for r in results):
         raise RuntimeError("Both Semgrep and Bandit failed to run.")
-    # The same line flagged by both tools is one violation.
-    unique = {(f.file_path, f.line_start): f for f in sorted(findings, key=lambda f: f.checker, reverse=True)}
-    return [f for f in unique.values() if (checkout.root / f.file_path).is_file()]
+    return findings
+
+
+async def scan(checkout: Checkout) -> list[Finding]:
+    findings = merge_duplicates(await _scan_all(checkout, ["."]))
+    return [f for f in findings if (checkout.root / f.file_path).is_file()]
 
 
 async def still_flagged(checkout: Checkout, rule_code: str, file_path: str) -> bool:
     """Re-scan one patched file: passing tests is not proof the weakness is gone (arXiv 2603.06858)."""
-    return any(f.rule_code == rule_code and f.file_path == file_path for f in await scan(checkout, [file_path]))
+    # Unmerged on purpose: merging could fold this rule's finding into another tool's and hide it.
+    return any(f.rule_code == rule_code and f.file_path == file_path for f in await _scan_all(checkout, [file_path]))

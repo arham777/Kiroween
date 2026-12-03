@@ -18,7 +18,8 @@ export const INSTALL_STATE_COOKIE = 'guardian-github-state'
 
 export type Connection =
   | { kind: 'unconfigured' }
-  | { kind: 'disconnected' }
+  /** `gone`: a saved installation GitHub no longer knows, so the person must connect again. */
+  | { kind: 'disconnected'; problem?: 'gone' }
   | {
       kind: 'connected'
       installationId: number
@@ -36,6 +37,7 @@ export async function getConnection(): Promise<Connection> {
     .limit(1)
   if (!latest) return { kind: 'disconnected' }
   const repos = await listInstalledRepos(latest.installationId)
+  if (!repos) return { kind: 'disconnected', problem: 'gone' }
   return {
     kind: 'connected',
     installationId: latest.installationId,
