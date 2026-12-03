@@ -19,11 +19,11 @@ class VerifiedFix:
     seconds: int
 
 
-def compose_body(run_id: int, fixes: list[VerifiedFix], failed_count: int) -> str:
+def compose_body(run_id: int, fixes: list[VerifiedFix], failed_count: int, skipped_count: int, sealed: bool) -> str:
+    where = "in an isolated container with no network" if sealed else "in local test mode (not a sealed container)"
     lines = [
         f"Guardian run #{run_id} found these violations and fixed them. Every fix passed the repository's own "
-        "checks in an isolated container with no network before it was added here. One commit per fix, so any "
-        "single fix can be dropped.",
+        f"checks {where} before it was added here. One commit per fix, so any single fix can be dropped.",
         "",
     ]
     for fix in fixes:
@@ -45,11 +45,24 @@ def compose_body(run_id: int, fixes: list[VerifiedFix], failed_count: int) -> st
         lines.append(
             f"{failed_count} other fix{'es' if failed_count != 1 else ''} failed the sandbox and are left out."
         )
+    if skipped_count:
+        lines.append(
+            f"{skipped_count} other violation{'s were' if skipped_count != 1 else ' was'} not attempted"
+            " because the run hit a limit; the run page says which."
+        )
     return "\n".join(lines)
 
 
 async def finish(
-    run: runs.Run, checkout: Checkout, token: str, fixes: list[VerifiedFix], found: int, failed: int
+    run: runs.Run,
+    checkout: Checkout,
+    token: str,
+    fixes: list[VerifiedFix],
+    *,
+    found: int,
+    failed: int,
+    skipped: int,
+    sealed: bool,
 ) -> None:
     if found == 0:
         await runs.set_status(run, RunStatus.CLEAN, "No violations found. Nothing to fix.")
@@ -59,7 +72,7 @@ async def finish(
         return
     branch = f"guardian/run-{run.id}"
     title = f"fix: {len(fixes)} violation{'s' if len(fixes) != 1 else ''} found by Guardian run #{run.id}"
-    body = compose_body(run.id, fixes, failed)
+    body = compose_body(run.id, fixes, failed, skipped, sealed)
     await github.push_branch(checkout.root, checkout.workdir, branch, token)
     if not AUTO_OPEN_PR:
         await runs.set_status(

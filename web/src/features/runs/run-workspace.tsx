@@ -3,6 +3,7 @@ import { CheckIcon, FileCodeIcon, XIcon } from '@phosphor-icons/react/ssr'
 import { useState } from 'react'
 import { Icon } from '@/components/ui/icon'
 import { parseDiff } from './diff'
+import { DiffTable } from './diff-table'
 import type { RunDetail } from './queries'
 import { JOURNEY, VIOLATION_STATUS } from './status'
 
@@ -66,29 +67,13 @@ function Patch({ violation }: { violation: Violation }) {
       </section>
     )
   }
-  const rows = parseDiff(attempt.diff)
   return (
     <section className="well" aria-labelledby="p-title">
       {head}
       <p className="why">
         <strong>Why this fix.</strong> {attempt.rootCause}
       </p>
-      <div className="diff">
-        <table aria-label="Unified diff">
-          <tbody>
-            {rows.map((row, index) => (
-              // Diff rows have no identity beyond their position in the patch.
-              // biome-ignore lint/suspicious/noArrayIndexKey: rows are static for a given attempt
-              <tr className={row.kind} key={index}>
-                <td className="ln">{row.oldLine ?? ''}</td>
-                <td className="ln">{row.newLine ?? ''}</td>
-                <td className="sign">{row.kind === 'add' ? '+' : row.kind === 'del' ? '−' : ''}</td>
-                <td className="code-cell">{row.code}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <DiffTable rows={parseDiff(attempt.diff)} label="Unified diff" />
       {!attempt.ok && <pre className="stderr">{attempt.outputTail}</pre>}
       <div className="verify">
         {attempt.ok ? (
