@@ -4,7 +4,9 @@ import { AutoRefresh } from '@/components/ui/auto-refresh'
 import { Icon } from '@/components/ui/icon'
 import { formatWhen } from '@/lib/format'
 import { routes } from '@/lib/routes'
+import { matchesQuery, type RunsQuery, runsHref } from './filter'
 import { listRuns, type RunSummary } from './queries'
+import { RunsFilter } from './runs-filter'
 import {
   groupOf,
   hasFoundCount,
@@ -67,14 +69,24 @@ function inReadingOrder(runs: RunSummary[]): RunSummary[] {
   return [...runs].sort((a, b) => rank(a) - rank(b) || b.id - a.id)
 }
 
-function Tabs({ runs, current }: { runs: RunSummary[]; current: RunGroup | 'all' }) {
+function Tabs({
+  runs,
+  current,
+  repo,
+  q,
+}: {
+  runs: RunSummary[]
+  current: RunGroup | 'all'
+  repo: string
+  q: string
+}) {
   const tabs = [
-    { key: 'all', label: 'All', n: runs.length, href: routes.runs },
+    { key: 'all', label: 'All', n: runs.length, href: runsHref({ repo, q }) },
     ...GROUP_ORDER.map((key) => ({
       key,
       label: RUN_GROUPS[key].label,
       n: runs.filter((r) => groupOf(r.status) === key).length,
-      href: `${routes.runs}?tab=${key}`,
+      href: runsHref({ tab: key, repo, q }),
     })),
   ]
   return (
@@ -116,11 +128,14 @@ function Finding({ runs }: { runs: RunSummary[] }) {
   )
 }
 
-export async function RunsTable({ tab }: { tab?: string }) {
+export async function RunsTable({ tab, repo = '', q = '' }: RunsQuery) {
   const runs = await listRuns()
   const current = isGroup(tab) ? tab : 'all'
+  const repos = [...new Set(runs.map((r) => r.repo))].sort((a, b) => a.localeCompare(b))
+  const matching = runs.filter((r) => matchesQuery(r, repo, q))
+  const isFiltered = matching.length !== runs.length
   const shown = inReadingOrder(
-    current === 'all' ? runs : runs.filter((r) => groupOf(r.status) === current),
+    current === 'all' ? matching : matching.filter((r) => groupOf(r.status) === current),
   )
   return (
     <>
@@ -137,10 +152,28 @@ export async function RunsTable({ tab }: { tab?: string }) {
           </Link>
         </div>
       </div>
-      {runs.length > 0 && <Tabs runs={runs} current={current} />}
+      {runs.length > 0 && (
+        <div className="runs-bar">
+          <Tabs runs={matching} current={current} repo={repo} q={q} />
+          <RunsFilter tab={current} repo={repo} q={q} repos={repos} />
+        </div>
+      )}
       {runs.length > 0 && shown.length === 0 && (
         <div className="empty">
-          <strong>No runs here</strong>Runs move into this tab as their status changes.
+          {isFiltered ? (
+            <>
+              <strong>No runs match</strong>
+              Nothing in {repo || 'any repository'}
+              {q.trim() && ` matches “${q.trim()}”`}.{' '}
+              <Link className="text-link" href={runsHref({ tab: current })}>
+                Clear the filters
+              </Link>
+            </>
+          ) : (
+            <>
+              <strong>No runs here</strong>Runs move into this tab as their status changes.
+            </>
+          )}
         </div>
       )}
       {shown.length > 0 && (
@@ -202,7 +235,7 @@ export async function RunsTable({ tab }: { tab?: string }) {
             </tbody>
           </table>
           <p className="runs-count num">
-            {current === 'all'
+            {shown.length === runs.length
               ? `All ${runs.length} runs`
               : `${shown.length} of ${runs.length} runs`}
           </p>
