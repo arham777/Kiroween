@@ -4,7 +4,7 @@ fileMatchPattern: "web/**"
 ---
 # Guardian Design System
 
-**Version:** 3.0 · **Updated:** 2026-11-20 · **Status:** Ready for implementation
+**Version:** 4.0 · **Updated:** 2026-12-03 · **Status:** Ready for implementation
 **Reference screens:** [design-preview.html](../specs/guardian-core/design-preview.html): run #48 (default, or `#run/48`), the Runs list at `#runs`, Violations at `#violations`, Pull requests at `#pulls`, Rules at `#rules`, the New run form at `#new`, Settings at `#settings`, first run at `#start`, the sample run at `#sample`, the command palette on `Ctrl K`. Toggle the theme top right.
 **Applies to:** every screen in `/web`, both themes, every breakpoint.
 
@@ -46,7 +46,7 @@ The v1 wireframe and design doc were audited against a measured study of real pr
 ## 2. Principles
 
 1. **Colour is information.** It appears only on severity, outcome (passed, failed), the change in a diff, and the one primary action. Chrome is neutral. Target: under 3% of pixels carry hue.
-2. **Tone, not lines.** Surfaces separate by a step in lightness. A line appears only where rows of the same list need separating.
+2. **Tone, not lines.** Surfaces separate by a step in lightness. A line appears only where rows of the same list need separating. *(v4: cards also carry the theme's 1px border and `--shadow-xs`, §8.)*
 3. **Real data, real size.** Twelve violations are drawn as twelve. Zero is `0`. Missing is `—`. Every total is computed from its rows.
 4. **One question per screen.** Each screen answers one question first, with its biggest element, and puts the most frequent action one click away.
 5. **Both themes are first-class.** A token missing in one theme is a bug.
@@ -59,7 +59,7 @@ The v1 wireframe and design doc were audited against a measured study of real pr
 ### 3.1 Model
 
 - The theme is set by `data-theme="light" | "dark"` on `<html>`. With no attribute, the system preference (`prefers-color-scheme`) decides.
-- **MUST** resolve the theme before first paint (no flash of the wrong theme). In Next.js this is `next-themes` with `attribute="data-theme"`, `defaultTheme="system"`, `enableSystem`, `disableTransitionOnChange`.
+- **MUST** resolve the theme before first paint (no flash of the wrong theme). In Next.js this is `next-themes` with `attribute={["data-theme", "class"]}` (our roles read `data-theme`; the tweakcn theme and evilcharts read `.dark`), `defaultTheme="system"`, `enableSystem`, `disableTransitionOnChange`.
 - **MUST** persist an explicit choice. The default is "system".
 - **MUST** define every colour token in both themes. Components reference **roles** (`--well`, `--muted`), never raw hex and never `dark:` overrides of individual colours.
 - **MUST** set `color-scheme: light | dark` so form controls and scrollbars follow.
@@ -647,7 +647,7 @@ Answers **"is my code getting safer, and what needs me now?"** URL `/`; the side
 
 ### 11.3 Runs list
 
-Answers **"which run needs me?"** A plain table on the sheet, no card around it. URL `/runs`; the sidebar's Runs item.
+Answers **"which run needs me?"** One table in one card (v4, §8), with the tabs above the card. URL `/runs`; the sidebar's Runs item.
 
 - **Title row:** `h1` "Runs"; the finding sentence counts what needs a person, computed from the rows: "1 running, **2 pull requests waiting for review**, 1 run failed to start." (bold only on the part that asks for action). Primary **New run** on the right.
 - **Tabs:** All · Running · Needs you · Done, each with its count. "Needs you" = an open PR to review, or a run that failed. "Done" = merged, or no violations.
@@ -758,7 +758,7 @@ Answers **"who and what can Guardian touch?"** for one repository. URL `/setting
 
 ### 11.5 New run
 
-The first screen a new person (and every judge) sees. One focused page, token-based: no OAuth app needed.
+The first screen a new person (and every judge) sees. One focused page. Access comes from the Guardian GitHub App: the person installs it on the repositories they choose, and nothing is typed or pasted.
 
 ```
 ┌ sheet ─────────────────────────────────────────────────────────────────────┐
@@ -767,14 +767,14 @@ The first screen a new person (and every judge) sees. One focused page, token-ba
 │ It never pushes to your branch or merges anything.                         │
 │                                                                            │
 │ Repository                          │ ┌ What Guardian will do ───────────┐ │
-│ [ owner/repo or a github.com link ] │ │ ⑂ Ingestion   clones, parses,    │ │
+│ [ owner/repo ▾ (installed repos)  ] │ │ ⑂ Ingestion   clones, parses,    │ │
 │ Public or private. …                │ │               learns your rules  │ │
 │ Branch                              │ │ ⛉ Detection   Semgrep, Bandit,   │ │
 │ [ main                            ] │ │               the learned rules  │ │
 │ Guardian reads this branch …        │ │ ⎘ Patches     smallest diff      │ │
-│ GitHub access token                 │ │ ▢ Sandbox     Docker, no network,│ │
-│ [ ghp_… or github_pat_…      Show ] │ │               2 retries          │ │
-│ Needs the repo and pull request …   │ │ ⑂ Pull request one PR, never     │ │
+│                                     │ │ ▢ Sandbox     Docker, no network,│ │
+│                                     │ │               2 retries          │ │
+│                                     │ │ ⑂ Pull request one PR, never     │ │
 │                [Cancel] [Start run] │ │               merged for you     │ │
 │ 560px                         12px  │ └ fills the rest ──────────────────┘ │
 └────────────────────────────────────────────────────────────────────────────┘
@@ -782,10 +782,10 @@ The first screen a new person (and every judge) sees. One focused page, token-ba
 
 - **Reached from** the sidebar's New run button, the palette's "Start a new run" action, and the Runs list's primary action. URL `/runs/new`.
 - `h1` "New run" and a finding-style sentence that states the promise: what Guardian does and what it never does.
-- **Form** (560px column): Repository, Branch (default `main`), GitHub access token, each with its help line (§10.2). Primary **Start run** (`PlayCircle`), secondary **Cancel** back to the run list.
+- **Form** (560px column, in a v4 card): Repository (a select of the repositories the App is installed on), Branch (the repository's default branch), each with its help line (§10.2). Not connected yet, or the saved installation is gone: the form becomes one **Connect GitHub** primary with the reason above it ("GitHub no longer lets Guardian use the saved connection…"). Primary **Start run** (`PlayCircle`), secondary **Cancel** back to the run list.
 - **The plan** (a well filling the rest of the row): the five pipeline stages in order, each an icon, the stage name (14/500) and one sentence (13px `--muted`) of what it does to *this* repository. It answers "what am I agreeing to?" and fills the space a centred form would leave empty. Below 1180px it moves under the form.
-- **Submitting:** the button keeps its width, shows a spinning icon and "Starting run…", `aria-busy="true"`, disabled. On success, go to the new run's page. On failure, the error appears **in the form** above the actions ("GitHub refused the token: it can't read kestrel-io/backend-api.") and the button returns to "Start run".
-- **Never** ask for anything Guardian can work out (language, test command, rule files). **Never** ask for the token again once stored; show `ghp_…Qx1` with a "Replace" ghost button.
+- **Submitting:** the button keeps its width, shows a spinning icon and "Starting run…", `aria-busy="true"`, disabled. On success, go to the new run's page. On failure, the error appears **in the form** above the actions ("GitHub refused access to kestrel-io/backend-api.") and the button returns to "Start run".
+- **Never** ask for anything Guardian can work out (language, test command, rule files). **Never** ask for a token: access is managed on GitHub, linked from the sidebar's account row ("Manage GitHub access").
 
 #### First run (no repository connected)
 
@@ -894,7 +894,9 @@ pnpm add geist next-themes @phosphor-icons/react
 
 ### 15.1 Tokens live in one file
 
-`web/src/app/globals.css` declares the light roles on `:root` and the dark roles on `[data-theme="dark"]`, copied verbatim from §4.2 and the reference screen. Because `next-themes` always writes the attribute (resolving "system" itself), the `@media (prefers-color-scheme)` duplicate in the static preview is not needed in the app.
+> **v4:** colours are defined once, as oklch, in `web/src/app/theme.css` (the tweakcn "vercel" theme with amber as `--primary`, `:root` and `.dark`). `guardian.css` maps Guardian's roles onto them (`--sheet: var(--card)`, `--rule: var(--border)`, `--ink-muted: var(--muted-foreground)`…); Guardian's text grey is `--ink-muted` because shadcn's `--muted` is a background. The hex block below is the v3 history.
+
+`web/src/app/globals.css` declared the light roles on `:root` and the dark roles on `[data-theme="dark"]`, copied verbatim from §4.2 and the reference screen. Because `next-themes` always writes the attribute (resolving "system" itself), the `@media (prefers-color-scheme)` duplicate in the static preview is not needed in the app.
 
 ```css
 @import "tailwindcss";
@@ -935,7 +937,7 @@ pnpm add geist next-themes @phosphor-icons/react
 - Primitives (`Button`, `Input`, `Tabs`, `SeverityMark`, `StatusMark`, `Journey`, `Well`) live in `components/ui/`, hold no data fetching and no business logic.
 - Feature modules (`features/run/`, `features/violations/`) own data and state and import primitives only.
 - Icons come from `@phosphor-icons/react` through one map in `components/ui/icons.ts` so the concept → icon table in §9 is enforced in one place.
-- `ThemeProvider` from `next-themes` wraps the app in `app/layout.tsx` with `attribute="data-theme" defaultTheme="system" enableSystem disableTransitionOnChange`; add `suppressHydrationWarning` on `<html>`.
+- `ThemeProvider` from `next-themes` wraps the app in `app/layout.tsx` with `attribute={["data-theme", "class"]} defaultTheme="system" enableSystem disableTransitionOnChange`; add `suppressHydrationWarning` on `<html>`.
 - **If overlays come from Radix / shadcn** (`Dialog`, `Sheet`, `AlertDialog`), their scroll lock (`react-remove-scroll`) adds its own right margin to `<body>` to make up for the scrollbar it hides. With `scrollbar-gutter: stable` already reserving that space, the margin doubles it and the page jumps left. Cancel it once in `globals.css`:
 
   ```css
@@ -952,14 +954,15 @@ pnpm add geist next-themes @phosphor-icons/react
 - [ ] One `h1`, a finding sentence, one primary action.
 - [ ] No hex values, Tailwind palette colours or `dark:` colour overrides in components.
 - [ ] Amber appears only in the six places of §4.3.
-- [ ] No borders around containers, no shadows on resting surfaces.
+- [ ] Cards use the theme border + `--shadow-xs` and nothing more (§8 v4); no other borders around containers, no larger shadows on resting surfaces.
 - [ ] No emoji, no icons on an extra background, interactive icons fill on hover, no uppercase tracked labels, nothing under 11px.
 - [ ] Cards are 12px apart; every column in a row ends on the same line; the sidebar does not scroll with the page.
 - [ ] Opening and closing every dialog, drawer and palette moves the page 0px; scrollbars are thin, brand-toned, without arrows, in both themes.
 - [ ] Every badge and pill reaches 7:1 on its tint.
 - [ ] Numbers are tabular, right-aligned in columns, with units in `--faint`.
 - [ ] Every figure is computed from the data; nothing is typed twice.
-- [ ] Loading, empty, zero, error states exist for every new block.
+- [ ] Loading, empty, zero, error states exist for every new block (loading layouts live in `features/*/skeletons.tsx`, headings shared through `labels.ts`; the error screen is `app/error.tsx`).
+- [ ] Every button that waits on the server shows the busy state and ignores repeat clicks (§10.1).
 - [ ] Keyboard: tab through the screen; focus is visible everywhere; Escape closes overlays.
 - [ ] `prefers-reduced-motion` drops all movement.
 - [ ] Copy uses words of the trade, sentence case, no banned words.
@@ -973,7 +976,7 @@ pnpm add geist next-themes @phosphor-icons/react
 - A second accent colour; violet or indigo anywhere; a colour per agent.
 - Amber on chrome, nav, selected rows, headings, stats or severity.
 - Gradients, glows, glass, backdrop blur, neon on dark.
-- Borders to separate containers; shadows on things at rest; a fourth nesting level.
+- Borders to separate containers other than the v4 card border; shadows on things at rest beyond `--shadow-xs`; a fourth nesting level.
 - Uppercase letter-spaced labels; text under 11px; a fourth grey; a third typeface; monospace outside code.
 - Icons in tinted squares or circles; sparklines on numbers; one card per stat.
 - Saturated status fills with white text; colour as the only signal.
