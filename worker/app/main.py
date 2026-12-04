@@ -11,7 +11,7 @@ from app.core.limits import SWEEP_INTERVAL_SECONDS
 from app.core.llm import LLM, build_llm
 from app.core.logging import configure_logging, log
 from app.core.settings import get_settings
-from app.pipeline import runs
+from app.pipeline import notify, runs
 from app.pipeline.run import run_pipeline
 
 
@@ -44,6 +44,7 @@ async def drain(llm: LLM) -> None:
         except Exception:
             # run_pipeline already recorded the failure on the run; keep draining the queue.
             log.exception("run.failed", run_id=run.id)
+        await notify.run_finished(run.id)
 
 
 async def serve() -> None:

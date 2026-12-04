@@ -26,4 +26,6 @@ export const RUN_CARD = {
 export const NEW_RUN_FIELD = {
   repo: 'Repository',
   branch: 'Branch',
+  notify: 'Email me when it finishes',
+  email: 'Email address',
 } as const

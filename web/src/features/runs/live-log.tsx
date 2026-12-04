@@ -3,9 +3,11 @@ import { ArrowDownIcon } from '@phosphor-icons/react/ssr'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
+import type { RunStatus } from '@/db/schema'
 import { formatClock } from '@/lib/format'
 import { routes } from '@/lib/routes'
 import { RUN_CARD } from './labels'
+import { RUN_STATUS, TERMINAL_STATUSES } from './status'
 
 type LogLine = { id: number; at: string; stage: string | null; message: string }
 
@@ -19,6 +21,19 @@ const FOLLOW_SLACK_PX = 24
 const REFRESH_MS = 800
 
 /**
+ * Tells someone on another tab that the run they started has ended: the tab title always, and a
+ * browser notification when they allowed it on Start run. Only for a run that ends while watched.
+ */
+function announceEnd(runId: number, status: RunStatus) {
+  const { label } = RUN_STATUS[status]
+  document.title = `${label} · Run #${runId} · Guardian`
+  if (document.hidden && 'Notification' in window && Notification.permission === 'granted')
+    new Notification(`Guardian run #${runId}: ${label}`, {
+      body: 'Open Guardian to see the result.',
+    })
+}
+
+/**
  * Terminal order, newest at the bottom; follows the newest line until the person scrolls up (ui-design §10).
  * Log lines append here; any status change re-renders the server parts of the page.
  */
@@ -28,9 +43,13 @@ export function LiveLog({ runId, isDone }: { runId: number; isDone: boolean }) {
   const [streaming, setStreaming] = useState(!isDone)
   const [following, setFollowing] = useState(true)
   const listRef = useRef<HTMLOListElement>(null)
+  const isDoneAtOpen = useRef(isDone)
 
   useEffect(() => {
     const source = new EventSource(routes.runEvents(runId))
+    // A run already finished when the page opened replays its old events; those announce nothing.
+    const wasDone = isDoneAtOpen.current
+    if (!wasDone) document.title = `${RUN_STATUS.running.label} · Run #${runId} · Guardian`
     let refreshTimer: ReturnType<typeof setTimeout> | undefined
     const scheduleRefresh = () => {
       clearTimeout(refreshTimer)
@@ -52,6 +71,8 @@ export function LiveLog({ runId, isDone }: { runId: number; isDone: boolean }) {
     source.addEventListener('log', onLine)
     source.addEventListener('run', (event) => {
       onLine(event)
+      const status = (JSON.parse(event.data) as { data: { status?: RunStatus } }).data.status
+      if (!wasDone && status && TERMINAL_STATUSES.includes(status)) announceEnd(runId, status)
       scheduleRefresh()
     })
     source.addEventListener('violation', (event) => {

@@ -144,7 +144,68 @@ export function RunPlan() {
   )
 }
 
-export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: string }) {
+/** Where the finished-run email goes; pre-filled from GitHub, saved on the user when a run starts. */
+function NotifyField({
+  defaults,
+  error,
+}: {
+  defaults: { email: string; on: boolean }
+  error?: string
+}) {
+  const [on, setOn] = useState(defaults.on)
+  return (
+    <div className="field">
+      <label className="check">
+        <input
+          type="checkbox"
+          name="notify"
+          checked={on}
+          onChange={(event) => setOn(event.target.checked)}
+        />
+        {NEW_RUN_FIELD.notify}
+      </label>
+      {on && (
+        <>
+          <label className="visually-hidden" htmlFor="f-email">
+            {NEW_RUN_FIELD.email}
+          </label>
+          <input
+            className="input"
+            id="f-email"
+            name="notifyEmail"
+            type="email"
+            autoComplete="email"
+            placeholder="you@example.com"
+            defaultValue={defaults.email}
+            aria-invalid={Boolean(error)}
+            aria-describedby="f-email-msg"
+          />
+          <FieldMessage
+            id="f-email-msg"
+            error={error}
+            help="One email when the run ends, with the pull request and the report. Runs can take a while."
+          />
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Asked while the person is clicking Start run: browsers only allow the prompt after a click. */
+function askForBrowserNotifications() {
+  if ('Notification' in window && Notification.permission === 'default')
+    void Notification.requestPermission()
+}
+
+export function NewRunForm({
+  access,
+  problem,
+  notify,
+}: {
+  access: RepoAccess
+  problem?: string
+  notify: { email: string; on: boolean }
+}) {
   const [state, action, pending] = useActionState<StartRunState, FormData>(startRun, {})
   const firstRepo = access.kind === 'connected' ? access.repos[0] : undefined
   const [branch, setBranch] = useState(state.values?.branch ?? firstRepo?.defaultBranch ?? 'main')
@@ -164,7 +225,7 @@ export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: 
 
   return (
     <div className="setup">
-      <form className="run-form" action={action} noValidate>
+      <form className="run-form" action={action} onSubmit={askForBrowserNotifications} noValidate>
         {state.message && (
           <p className="help error" role="alert">
             <Icon glyph={XIcon} />
@@ -268,6 +329,7 @@ export function NewRunForm({ access, problem }: { access: RepoAccess; problem?: 
             />
           </div>
         )}
+        <NotifyField defaults={notify} error={errors.notifyEmail} />
         <div className="form-actions">
           <Link className="btn btn-secondary" href={routes.runs}>
             Cancel

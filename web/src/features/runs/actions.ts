@@ -5,7 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
 import { getDb } from '@/db/client'
-import { githubInstallations, repos, runs } from '@/db/schema'
+import { githubInstallations, repos, runs, users } from '@/db/schema'
 import { isGitHubAppConfigured } from '@/lib/env'
 import { checkAccess, listBranches, tokenFor } from '@/lib/github'
 import { InstallationGone, installationToken } from '@/lib/github-app'
@@ -15,7 +15,7 @@ import { requireUser } from '@/lib/session'
 import { ringWorker } from '@/lib/worker'
 
 export type StartRunState = {
-  fieldErrors?: { repo?: string; branch?: string }
+  fieldErrors?: { repo?: string; branch?: string; notifyEmail?: string }
   message?: string
   values?: { repo: string; branch: string }
 }
@@ -33,6 +33,8 @@ const input = z.object({
       'Branch names use letters, numbers, dots, dashes, underscores and slashes.',
     ),
 })
+
+const notifyEmail = z.email().trim().max(254)
 
 const ACTIVE_RUN_INDEX = 'runs_one_active_per_repo'
 const RECONNECT =
@@ -98,6 +100,13 @@ export async function startRun(_: StartRunState, formData: FormData): Promise<St
   }
   const repo = normaliseRepo(parsed.data.repo)
   if (!repo) return { values, fieldErrors: { repo: 'Use owner/repo or a github.com link.' } }
+  const notify = formData.get('notify') === 'on'
+  const email = notifyEmail.safeParse(formData.get('notifyEmail') ?? '')
+  if (notify && !email.success)
+    return {
+      values,
+      fieldErrors: { notifyEmail: 'Enter an email address, for example you@example.com.' },
+    }
 
   const { installationId } = parsed.data
   const db = await getDb()
@@ -132,6 +141,11 @@ export async function startRun(_: StartRunState, formData: FormData): Promise<St
       .returning({ id: runs.id })
     if (!run) throw new Error('Queuing the run returned no row.')
     runId = run.id
+    // The choice sticks for the user's next runs; turning it off keeps the address for later.
+    await db
+      .update(users)
+      .set(email.success ? { notifyByEmail: notify, email: email.data } : { notifyByEmail: notify })
+      .where(eq(users.id, user.id))
   } catch (error) {
     if (String(error).includes(ACTIVE_RUN_INDEX)) {
       return { values, message: 'A run for this repository is already in progress.' }
