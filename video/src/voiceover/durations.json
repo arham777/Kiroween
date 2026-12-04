@@ -1,0 +1,18 @@
+{
+  "hook": 7.9,
+  "intro": 9.05,
+  "signin": 4.575,
+  "start": 4.325,
+  "learn": 8,
+  "rules": 8.125,
+  "scan": 8.2,
+  "findings": 4.15,
+  "fix": 8.025,
+  "prove": 8.475,
+  "retry": 6.575,
+  "pr": 6.95,
+  "report": 4.2,
+  "kiro": 10.35,
+  "claude": 3.95,
+  "outro": 7.4
+}

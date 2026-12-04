@@ -8,12 +8,13 @@ Built for Kiroween 2026 (Frankenstein track): deterministic static analysis (Sem
 
 ## Try it
 
-1. Open https://kiroween-phi.vercel.app/runs/new.
-2. The workspace is already connected to [arham777/guardian-demo](https://github.com/arham777/guardian-demo), a small Python project with planted security bugs (shell injection, SQL injection, a hardcoded password). Keep `main` and choose **Start run**.
-3. Watch the run page: ingestion, detection, patches, sandbox and pull request fill in live, with the agent log underneath. A run on the demo repo takes about 3–6 minutes.
-4. When it finishes, open the pull request on GitHub, or choose **View report** and **Download PDF** for the full security report.
+1. Open https://kiroween-phi.vercel.app and choose **Sign in with GitHub**.
+2. Copy the sample project to your own account: [arham777/guardian-demo](https://github.com/arham777/guardian-demo) is a template (**Use this template**), a small Python project with planted security bugs (shell injection, SQL injection, a hardcoded password). The **New run** screen links to it too.
+3. On **New run**, choose **Connect GitHub**, let the app access your copy, pick it, keep `main` and choose **Start run**.
+4. Watch the run page: ingestion, detection, patches, sandbox and pull request fill in live, with the agent log underneath. A run on the sample takes about 3–6 minutes.
+5. When it finishes, open the pull request on GitHub, or choose **View report** and **Download PDF** for the full security report.
 
-To try your own repository, choose **Connect GitHub** (or **Manage GitHub access**) and pick it. Guardian currently has one shared workspace, so the last connected account is the one shown.
+You can use any Python repository you own the same way. Runs and repositories are private to the signed-in GitHub user.
 
 ## How it works
 
