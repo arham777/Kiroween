@@ -1,23 +1,7 @@
 import { type ReactNode, Suspense } from 'react'
+import { GuardianLogo, GuardianMark } from '@/components/ui/guardian-logo'
 import { routes } from '@/lib/routes'
 import { Crumbs, FrameNav, MenuButton, ThemeSwitch } from './frame-parts'
-
-function Mark() {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden="true">
-      <path
-        d="M10 1.5 3 4.2v5.1c0 4.2 2.9 7.6 7 9.2 4.1-1.6 7-5 7-9.2V4.2Z"
-        fill="var(--amber-fill)"
-      />
-      <path
-        d="M10 6.5v6M7 9.5h6"
-        stroke="var(--on-amber)"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
-    </svg>
-  )
-}
 
 /**
  * The shell (ui-design §6, §10.13, v4): a flat sidebar beside one inset panel that holds the top bar and the page.
@@ -51,14 +35,17 @@ export function AppFrame({
     <div className="app">
       <aside className="sidebar" aria-label="Sidebar">
         <div className="brand">
-          <Mark />
-          Guardian
+          <GuardianLogo />
         </div>
         {menu}
       </aside>
       <div className="inset">
         <header className="topbar">
           <MenuButton menu={menu} />
+          {/* Phones hide the sidebar, so the mark alone carries the brand in the top bar. */}
+          <span className="topbar-mark">
+            <GuardianMark label="Guardian" />
+          </span>
           <Suspense fallback={<div className="crumbs" />}>
             <Crumbs />
           </Suspense>

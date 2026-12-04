@@ -20,6 +20,7 @@ The short, always-loaded version of [design.md](../specs/guardian-core/design.md
 - `app/`: thin routes. The only route handler is the SSE stream `app/api/runs/[id]/events`.
 - `features/<name>/`: `queries.ts` (server-only reads), `actions.ts` (`'use server'`, zod-validated writes), its components. Features NEVER import each other.
 - Only `queries.ts`, `actions.ts` and the events route import `db/`. Files that touch the DB import `server-only`.
+- Sign-in is the one shared exception: `lib/session.ts` reads the session (`currentUser`, `requireUser`), and every feature's queries and actions call it to scope their reads and writes to the signed-in user. `features/github/sign-in.ts` and `connection.ts` save users and installations only from the OAuth callback route.
 - `components/ui/`: primitives; no data, no business rules.
 
 **worker:** `main → pipeline → agents | code_intel | sandbox | github → core`

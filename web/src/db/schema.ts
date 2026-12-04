@@ -49,18 +49,52 @@ export const repos = pgTable('repos', {
   createdAt: createdAt(),
 })
 
-/** Where "Connect GitHub" was completed: one row per GitHub account that installed the app. */
-export const githubInstallations = pgTable('github_installations', {
+/** A person who signed in with GitHub. Their GitHub token is never stored. */
+export const users = pgTable('users', {
   id: serial('id').primaryKey(),
-  installationId: bigint('installation_id', { mode: 'number' }).notNull().unique(),
-  accountLogin: text('account_login').notNull(),
+  githubId: bigint('github_id', { mode: 'number' }).notNull().unique(),
+  login: text('login').notNull(),
+  // The primary verified address GitHub returned at sign-in; where finished-run emails go.
+  email: text('email'),
+  notifyByEmail: boolean('notify_by_email').notNull().default(true),
   createdAt: createdAt(),
 })
+
+/** A signed-in browser. `id` is the SHA-256 of the cookie's random token, so a leaked table signs no one in. */
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: text('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('sessions_user').on(t.userId)],
+)
+
+/** Where "Connect GitHub" was completed, per user: GitHub confirmed the user can reach the installation. */
+export const githubInstallations = pgTable(
+  'github_installations',
+  {
+    id: serial('id').primaryKey(),
+    // Null only for rows saved before sign-in existed.
+    userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    installationId: bigint('installation_id', { mode: 'number' }).notNull(),
+    accountLogin: text('account_login').notNull(),
+    createdAt: createdAt(),
+  },
+  // Two members of one organisation may both connect its installation.
+  (t) => [uniqueIndex('github_installations_user_installation').on(t.userId, t.installationId)],
+)
 
 export const runs = pgTable(
   'runs',
   {
     id: serial('id').primaryKey(),
+    // Who started the run; every screen shows only the signed-in user's runs. Null only for runs before sign-in.
+    userId: integer('user_id').references(() => users.id, { onDelete: 'cascade' }),
     repoId: integer('repo_id')
       .notNull()
       .references(() => repos.id, { onDelete: 'cascade' }),
@@ -84,6 +118,7 @@ export const runs = pgTable(
     uniqueIndex('runs_one_active_per_repo')
       .on(t.repoId)
       .where(sql`${t.status} in ('queued', 'running')`),
+    index('runs_user').on(t.userId),
   ],
 )
 

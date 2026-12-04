@@ -5,9 +5,11 @@ import { INSTALL_STATE_COOKIE } from '@/features/github/connection'
 import { isGitHubAppConfigured } from '@/lib/env'
 import { installUrl } from '@/lib/github-app'
 import { routes } from '@/lib/routes'
+import { currentUser } from '@/lib/session'
 
 /** Starts "Connect GitHub": a one-time state value ties GitHub's redirect back to this browser. */
 export async function GET(request: Request) {
+  if (!(await currentUser())) return NextResponse.redirect(new URL(routes.signIn, request.url))
   if (!(await isGitHubAppConfigured()))
     return NextResponse.redirect(new URL(routes.newRun, request.url))
   const state = randomBytes(24).toString('base64url')

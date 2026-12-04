@@ -90,6 +90,69 @@ export async function listInstalledRepos(installationId: number): Promise<Instal
   }))
 }
 
+// "Sign in with GitHub" through the same app's OAuth client. The user token lives only for the request
+// that receives it: it reads who the user is and which installations they can reach, then is dropped.
+
+export function authorizeUrl(state: string, redirectUri: string): string {
+  const query = new URLSearchParams({
+    client_id: getEnv().GITHUB_APP_CLIENT_ID,
+    redirect_uri: redirectUri,
+    state,
+  })
+  return `https://github.com/login/oauth/authorize?${query}`
+}
+
+/** Trades the one-time code from GitHub's redirect for a user token, or null if GitHub refuses it. */
+export async function exchangeCode(code: string, redirectUri: string): Promise<string | null> {
+  const { GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET } = getEnv()
+  const response = await fetch('https://github.com/login/oauth/access_token', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_id: GITHUB_APP_CLIENT_ID,
+      client_secret: GITHUB_APP_CLIENT_SECRET,
+      code,
+      redirect_uri: redirectUri,
+    }),
+    signal: AbortSignal.timeout(15_000),
+  })
+  if (!response.ok) throw new Error(`GitHub answered ${response.status} to the sign-in code`)
+  // An expired or reused code is a 200 with an `error` field, not an HTTP error.
+  const data = (await response.json()) as { access_token?: string }
+  return data.access_token ?? null
+}
+
+export type GitHubUser = { githubId: number; login: string; email: string | null }
+
+export async function getGitHubUser(userToken: string): Promise<GitHubUser> {
+  const [profile, emails] = await Promise.all([
+    github('/user', { token: userToken }),
+    github('/user/emails', { token: userToken }),
+  ])
+  if (!profile.ok) throw new Error(`GitHub answered ${profile.status} reading the signed-in user`)
+  const user = (await profile.json()) as { id: number; login: string; email: string | null }
+  // /user/emails needs the app's "Email addresses" permission; without it, fall back to the public email.
+  if (!emails.ok)
+    console.warn(`GitHub answered ${emails.status} to /user/emails; using the public email`)
+  const listed = emails.ok
+    ? ((await emails.json()) as { email: string; primary: boolean; verified: boolean }[])
+    : []
+  const primary = listed.find((e) => e.primary && e.verified)?.email
+  return { githubId: user.id, login: user.login, email: primary ?? user.email }
+}
+
+/** The app's installations this user can reach, as GitHub itself reports them. */
+export async function listUserInstallations(
+  userToken: string,
+): Promise<{ installationId: number; accountLogin: string }[]> {
+  const response = await github('/user/installations?per_page=100', { token: userToken })
+  if (!response.ok) throw new Error(`GitHub answered ${response.status} listing installations`)
+  const data = (await response.json()) as {
+    installations: { id: number; account: { login: string } }[]
+  }
+  return data.installations.map((i) => ({ installationId: i.id, accountLogin: i.account.login }))
+}
+
 export function installUrl(state: string): string {
   return `https://github.com/apps/${getEnv().GITHUB_APP_SLUG}/installations/new?state=${encodeURIComponent(state)}`
 }
