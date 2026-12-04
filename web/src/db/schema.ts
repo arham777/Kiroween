@@ -111,6 +111,8 @@ export const runs = pgTable(
     prUrl: text('pr_url'),
     startedAt: timestamp('started_at', { withTimezone: true }),
     finishedAt: timestamp('finished_at', { withTimezone: true }),
+    // Set by the worker when it claims the finished-run email, so each run is emailed at most once.
+    notifiedAt: timestamp('notified_at', { withTimezone: true }),
     createdAt: createdAt(),
   },
   (t) => [

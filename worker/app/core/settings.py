@@ -38,6 +38,13 @@ class Settings(BaseSettings):
     # docker: sealed containers (design.md §6). local: same checks without Docker, own test repos only.
     sandbox_mode: Literal["docker", "local"] = "docker"
     wake_port: int = 8080
+    # Finished-run emails through Gmail SMTP with an app password (free, no domain needed). Empty = no email.
+    smtp_user: str = ""
+    smtp_password: SecretStr = SecretStr("")
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 465
+    # The web app's public address, for links in the email, e.g. https://kiroween-phi.vercel.app
+    app_url: str = ""
     workdir: Path = Path("/tmp/guardian")  # noqa: S108  ponytail: per-run subfolders, wiped after each run
 
 

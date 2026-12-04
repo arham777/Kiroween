@@ -231,3 +231,51 @@ def test_fix_branch_names_differ_for_the_same_run_number() -> None:
     # Run #2 on production collided with guardian/run-2 left by a local run (2026-12-04).
     assert fix_branch_name(2, "a1b2c3") == "guardian/run-2-a1b2c3"
     assert fix_branch_name(2, "a1b2c3") != fix_branch_name(2, "d4e5f6")
+
+
+def _finished(status: str, **overrides: Any) -> Any:
+    from app.core.enums import RunStatus
+    from app.pipeline.notify import Finished
+
+    values: dict[str, Any] = {
+        "id": 7,
+        "status": RunStatus(status),
+        "pr_url": None,
+        "pr_number": None,
+        "error": None,
+        "full_name": "sana/ledger",
+        "email": "sana@example.com",
+        "found": 3,
+        "fixed": 2,
+    }
+    return Finished(**{**values, **overrides})
+
+
+def test_finished_email_names_the_outcome_and_links_the_pr_and_report() -> None:
+    from app.pipeline.notify import compose
+
+    run = _finished("review", pr_url="https://github.com/sana/ledger/pull/4", pr_number=4)
+    subject, body = compose(run, "https://guardian.example/")
+    assert subject == "Guardian fixed 2 of 3 in sana/ledger"
+    assert "Pull request #4: https://github.com/sana/ledger/pull/4" in body
+    assert "Run and report: https://guardian.example/runs/7" in body
+
+
+def test_finished_email_explains_a_stopped_run_and_skips_links_it_does_not_have() -> None:
+    from app.pipeline.notify import compose
+
+    subject, body = compose(_finished("error", error="This run reached its 40-minute time limit."), "")
+    assert subject == "Guardian run #7 on sana/ledger stopped"
+    assert "40-minute time limit" in body
+    assert "Pull request" not in body and "Run and report" not in body
+
+
+def test_email_message_has_sender_recipient_and_subject() -> None:
+    from app.mail import build
+
+    message = build("bot@example.com", "sana@example.com", "Hello", "Body")
+    assert (message["From"], message["To"], message["Subject"]) == (
+        "Guardian <bot@example.com>",
+        "sana@example.com",
+        "Hello",
+    )

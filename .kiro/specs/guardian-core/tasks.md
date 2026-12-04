@@ -35,13 +35,13 @@ With two days left, the full plan below is cut to **one working demo path**. Tas
 - [x] D9. Cleaner findings
   - [x] D9.1 Merge findings that point at the same file, overlapping lines and the same CWE (Bandit B608 and Semgrep raw-query on one SQL line are one problem): keep the most severe, record every scanner that found it. The re-scan after a fix stays unmerged, so a merged finding can never hide one that is still there.
   - [x] D9.2 Titles cut at a word boundary with an ellipsis; the full scanner message stays in the explanation.
-- [ ] D10. Sign in with GitHub
-  - [ ] D10.1 GitHub sign-in (the GitHub App's own OAuth), session cookie; every page, action and API route needs a session. Built 2026-12-03: `/sign-in`, `/api/auth/github`, `/api/auth/callback`, sessions stored as SHA-256 hashes, GitHub token never stored; a new installation is saved only if GitHub's `/user/installations` lists it for the user. Waiting on the app's client secret and callback URLs to test.
-  - [ ] D10.2 Data per user: installations, repos and runs belong to the user who made them; every query is scoped; another user's run id answers 404.
-  - [ ] D10.3 The user's verified email from GitHub is kept for notifications; they can turn email off.
-- [ ] D11. Finished-run notifications
-  - [ ] D11.1 Email (Gmail SMTP with an app password, free, no domain needed) when a run ends (completed, failed, time limit) with the outcome, the PR link and a link to the report; sent once per run.
-  - [ ] D11.2 In the browser: tab title shows the status, and a browser notification when the run ends while the tab is in the background (asked for only after Start run).
+- [x] D10. Sign in with GitHub
+  - [x] D10.1 GitHub sign-in (the GitHub App's own OAuth), session cookie; every page, action and API route needs a session. Built 2026-12-03: `/sign-in`, `/api/auth/github`, `/api/auth/callback`, sessions stored as SHA-256 hashes, GitHub token never stored; a new installation is saved only if GitHub's `/user/installations` lists it for the user. Revoking the app on GitHub signs the user out and uninstalling removes the connection (signed webhook, `/api/github/webhook`); signing in connects every installation GitHub lists for the user.
+  - [x] D10.2 Data per user: installations, repos and runs belong to the user who made them; every query is scoped; another user's run id answers 404.
+  - [x] D10.3 The user's verified email from GitHub is kept for notifications; they can change it or turn email off on New run ("Email me when it finishes").
+- [x] D11. Finished-run notifications
+  - [x] D11.1 Email (Gmail SMTP with an app password, free, no domain needed) when a run ends (completed, failed, time limit) with the outcome, the PR link and a link to the report; sent once per run.
+  - [x] D11.2 In the browser: tab title shows the status, and a browser notification when the run ends while the tab is in the background (asked for only after Start run).
 - [ ] D12. Live end-to-end again on the deployed build, then freeze code for the video (D8.3).
 
 ---

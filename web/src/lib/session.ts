@@ -16,14 +16,24 @@ const SESSION_DAYS = 30
 
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex')
 
-export type SessionUser = { id: number; login: string; email: string | null }
+export type SessionUser = {
+  id: number
+  login: string
+  email: string | null
+  notifyByEmail: boolean
+}
 
 /** The signed-in user, or null. Cached per request, so many queries cost one lookup. */
 export const currentUser = cache(async (): Promise<SessionUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value
   if (!token) return null
   const [row] = await (await getDb())
-    .select({ id: users.id, login: users.login, email: users.email })
+    .select({
+      id: users.id,
+      login: users.login,
+      email: users.email,
+      notifyByEmail: users.notifyByEmail,
+    })
     .from(sessions)
     .innerJoin(users, eq(users.id, sessions.userId))
     .where(and(eq(sessions.id, hashToken(token)), gt(sessions.expiresAt, new Date())))
