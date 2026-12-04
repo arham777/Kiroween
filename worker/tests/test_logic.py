@@ -18,7 +18,7 @@ from app.core.enums import Severity
 from app.core.llm import CallRecord, ChainEntry, ChainLLM, LLMExhausted, parse_chain
 from app.core.settings import Settings
 from app.main import is_authorised
-from app.pipeline.pull_requests import VerifiedFix, compose_body
+from app.pipeline.pull_requests import VerifiedFix, compose_body, fix_branch_name
 from app.pipeline.run import RunTimeSpent, ensure_time_left, github_token_for
 from app.pipeline.runs import Run
 from app.sandbox import local
@@ -225,3 +225,9 @@ def test_private_code_is_not_offered_for_training_by_default(monkeypatch: pytest
     monkeypatch.delenv("LLM_DATA_COLLECTION", raising=False)
     settings = Settings(_env_file=None, database_url="postgresql://x", worker_wake_secret=SecretStr("s" * 16))  # type: ignore[call-arg]
     assert settings.llm_data_collection == "deny"
+
+
+def test_fix_branch_names_differ_for_the_same_run_number() -> None:
+    # Run #2 on production collided with guardian/run-2 left by a local run (2026-12-04).
+    assert fix_branch_name(2, "a1b2c3") == "guardian/run-2-a1b2c3"
+    assert fix_branch_name(2, "a1b2c3") != fix_branch_name(2, "d4e5f6")

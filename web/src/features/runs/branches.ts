@@ -6,7 +6,7 @@ export function branchOptions(
 ): string[] {
   const rest = branches
     .filter((b) => b !== defaultBranch && b !== chosen)
-    .sort((a, b) => a.localeCompare(b))
+    .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
   const head = chosen && chosen !== defaultBranch ? [defaultBranch, chosen] : [defaultBranch]
   return [...head, ...rest]
 }

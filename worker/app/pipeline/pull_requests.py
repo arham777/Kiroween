@@ -1,5 +1,6 @@
 """Push the verified fixes and open one pull request (R5.1, design.md §3.4)."""
 
+import secrets
 from dataclasses import dataclass
 
 from app import github
@@ -53,6 +54,11 @@ def compose_body(run_id: int, fixes: list[VerifiedFix], failed_count: int, skipp
     return "\n".join(lines)
 
 
+def fix_branch_name(run_id: int, suffix: str) -> str:
+    """Run ids repeat across databases (local, production), so the name alone could hit an old branch."""
+    return f"guardian/run-{run_id}-{suffix}"
+
+
 async def finish(
     run: runs.Run,
     checkout: Checkout,
@@ -70,7 +76,7 @@ async def finish(
     if not fixes:
         await runs.set_status(run, RunStatus.UNFIXED, "No fix passed its tests, so no pull request was opened.")
         return
-    branch = f"guardian/run-{run.id}"
+    branch = fix_branch_name(run.id, secrets.token_hex(3))
     title = f"fix: {len(fixes)} violation{'s' if len(fixes) != 1 else ''} found by Guardian run #{run.id}"
     body = compose_body(run.id, fixes, failed, skipped, sealed)
     await github.push_branch(checkout.root, checkout.workdir, branch, token)
