@@ -255,19 +255,23 @@ def test_finished_email_names_the_outcome_and_links_the_pr_and_report() -> None:
     from app.pipeline.notify import compose
 
     run = _finished("review", pr_url="https://github.com/sana/ledger/pull/4", pr_number=4)
-    subject, body = compose(run, "https://guardian.example/")
-    assert subject == "Guardian fixed 2 of 3 in sana/ledger"
-    assert "Pull request #4: https://github.com/sana/ledger/pull/4" in body
-    assert "Run and report: https://guardian.example/runs/7" in body
+    email = compose(run, "https://guardian.example/")
+    assert email.subject == "Guardian fixed 2 of 3 in sana/ledger"
+    assert "Pull request #4: https://github.com/sana/ledger/pull/4" in email.text
+    assert "Run and report: https://guardian.example/runs/7" in email.text
+    assert 'href="https://github.com/sana/ledger/pull/4"' in email.html
+    assert "2 of 3 fixes are ready to review" in email.html
 
 
 def test_finished_email_explains_a_stopped_run_and_skips_links_it_does_not_have() -> None:
     from app.pipeline.notify import compose
 
-    subject, body = compose(_finished("error", error="This run reached its 40-minute time limit."), "")
-    assert subject == "Guardian run #7 on sana/ledger stopped"
-    assert "40-minute time limit" in body
-    assert "Pull request" not in body and "Run and report" not in body
+    email = compose(_finished("error", error="This run reached its <40-minute> time limit."), "")
+    assert email.subject == "Guardian run #7 on sana/ledger stopped"
+    assert "40-minute> time limit" in email.text
+    assert "Pull request" not in email.text and "Run and report" not in email.text
+    # Text from the run is escaped in the HTML, never markup.
+    assert "&lt;40-minute&gt;" in email.html and "<40-minute>" not in email.html
 
 
 def test_email_message_has_sender_recipient_and_subject() -> None:

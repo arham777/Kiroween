@@ -15,12 +15,15 @@ class Mailbox:
     password: str
 
 
-def build(sender: str, to: str, subject: str, body: str) -> EmailMessage:
+def build(sender: str, to: str, subject: str, text: str, html: str | None = None) -> EmailMessage:
     message = EmailMessage()
     message["From"] = f"Guardian <{sender}>"
     message["To"] = to
     message["Subject"] = subject
-    message.set_content(body)
+    message.set_content(text)
+    # Clients that show HTML pick the branded version; the plain text stays for the rest.
+    if html:
+        message.add_alternative(html, subtype="html")
     return message
 
 
@@ -30,6 +33,6 @@ def _send_blocking(mailbox: Mailbox, message: EmailMessage) -> None:
         smtp.send_message(message)
 
 
-async def send(mailbox: Mailbox, to: str, subject: str, body: str) -> None:
+async def send(mailbox: Mailbox, to: str, subject: str, text: str, html: str | None = None) -> None:
     # A thread, like core.process: smtplib blocks, and the worker's event loop must keep serving /wake.
-    await asyncio.to_thread(_send_blocking, mailbox, build(mailbox.user, to, subject, body))
+    await asyncio.to_thread(_send_blocking, mailbox, build(mailbox.user, to, subject, text, html))

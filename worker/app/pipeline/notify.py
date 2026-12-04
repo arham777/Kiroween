@@ -7,6 +7,7 @@ from app.core import db
 from app.core.enums import RunStatus
 from app.core.logging import log
 from app.core.settings import get_settings
+from app.mail import template
 
 # Claims the email in the same statement that reads what it needs, so two workers never both send it.
 _CLAIM = """
@@ -33,33 +34,63 @@ class Finished:
     fixed: int
 
 
-def compose(run: Finished, app_url: str) -> tuple[str, str]:
-    """Subject and body: the outcome first, then where to look."""
+@dataclass(frozen=True, slots=True)
+class Email:
+    subject: str
+    text: str
+    html: str
+
+
+FOOTNOTE = "Nothing is merged for you. Read each change before merging."
+
+
+def compose(run: Finished, app_url: str) -> Email:
+    """The outcome first, then where to look: one plain-text and one branded HTML body with the same facts."""
     repo = run.full_name
     if run.status in (RunStatus.REVIEW, RunStatus.READY):
         subject = f"Guardian fixed {run.fixed} of {run.found} in {repo}"
+        status, tone = "Pull request open", "positive"
+        headline = f"{run.fixed} of {run.found} fixes are ready to review"
         outcome = (
             f"Guardian found {run.found} problems in {repo} and {run.fixed} fixes passed your tests and a re-scan."
         )
     elif run.status is RunStatus.CLEAN:
         subject = f"Guardian found nothing to fix in {repo}"
+        status, tone, headline = "No violations", "positive", "Nothing to fix"
         outcome = f"Guardian checked {repo} and found no violations."
     elif run.status is RunStatus.UNFIXED:
         subject = f"Guardian found {run.found} problems in {repo} but no fix passed"
+        status, tone, headline = "No fix passed", "neutral", f"{run.found} problems found, none fixed safely"
         outcome = (
             f"Guardian found {run.found} problems in {repo}, but no fix passed your tests,"
             " so no pull request was opened."
         )
     else:
         subject = f"Guardian run #{run.id} on {repo} stopped"
+        status, tone, headline = "Run stopped", "critical", f"Run #{run.id} stopped"
         outcome = f"Guardian run #{run.id} on {repo} stopped: {run.error or 'see the run page for the reason'}."
+
+    run_url = f"{app_url.rstrip('/')}/runs/{run.id}" if app_url else None
     lines = [outcome, ""]
     if run.pr_url:
         lines.append(f"Pull request #{run.pr_number}: {run.pr_url}")
-    if app_url:
-        lines.append(f"Run and report: {app_url.rstrip('/')}/runs/{run.id}")
-    lines += ["", "Nothing is merged for you. Read each change before merging.", "", "Guardian"]
-    return subject, "\n".join(lines)
+    if run_url:
+        lines.append(f"Run and report: {run_url}")
+    lines += ["", FOOTNOTE, "", "Guardian"]
+
+    pr = template.Link(f"Open pull request #{run.pr_number}", run.pr_url) if run.pr_url else None
+    report = template.Link("View run and report", run_url) if run_url else None
+    card = template.Card(
+        status=status,
+        tone=tone,
+        headline=headline,
+        summary=outcome,
+        stats=[("Found", run.found), ("Fixed", run.fixed), ("Not fixed", run.found - run.fixed)] if run.found else [],
+        primary=pr or report,
+        secondary=report if pr else None,
+        footnote=f"{repo} · Run #{run.id}. {FOOTNOTE}",
+    )
+    return Email(subject, "\n".join(lines), template.render(card))
 
 
 async def run_finished(run_id: int) -> None:
@@ -73,7 +104,7 @@ async def run_finished(run_id: int) -> None:
     if row is None:
         return
     run = Finished(row[0], RunStatus(row[1]), *row[2:])
-    subject, body = compose(run, settings.app_url)
+    email = compose(run, settings.app_url)
     mailbox = mail.Mailbox(
         settings.smtp_host,
         settings.smtp_port,
@@ -82,7 +113,7 @@ async def run_finished(run_id: int) -> None:
         settings.smtp_password.get_secret_value().replace(" ", ""),
     )
     try:
-        await mail.send(mailbox, run.email, subject, body)
+        await mail.send(mailbox, run.email, email.subject, email.text, email.html)
         log.info("notify.sent", run_id=run.id)
     except Exception as exc:
         log.warning("notify.failed", run_id=run.id, error=str(exc))
