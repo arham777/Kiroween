@@ -14,6 +14,14 @@ describe('branchOptions', () => {
     expect(branchOptions(['main'], 'main', 'release/1.2')).toEqual(['main', 'release/1.2'])
   })
 
+  it('orders numbers by value, so run-2 comes before run-10', () => {
+    expect(branchOptions(['guardian/run-10', 'guardian/run-2'], 'main', 'main')).toEqual([
+      'main',
+      'guardian/run-2',
+      'guardian/run-10',
+    ])
+  })
+
   it('lists each branch once', () => {
     expect(branchOptions(['main', 'dev'], 'main', 'dev')).toEqual(['main', 'dev'])
   })
