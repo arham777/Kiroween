@@ -6,7 +6,7 @@ With two days left, the full plan below is cut to **one working demo path**. Tas
 
 **Cut for the demo (each is a ponytail shortcut, see design.md for the full version):**
 - GitHub access is a GitHub App ("Connect GitHub": the user picks repos, PRs come from guardian[bot], 1-hour installation tokens). `GITHUB_TOKEN` stays as a local-only fallback; no token UI, no shared crypto.
-- `SANDBOX_MODE=local` runs the same checks without Docker (not sealed, own test repos only) until Docker is installed; live always uses `docker`.
+- `SANDBOX_MODE=local` runs the same checks without Docker (not sealed, repos you trust only). The live 1 GB Oracle VM cannot run Docker builds, so live also uses `local` (see D7); reports say which mode verified them.
 - Fixer follows the research: CWE-guided root-cause fixes, re-scan after tests pass, suppression comments rejected; models chained by measured quality.
 - No embeddings / pgvector: the fixer gets the violating file plus files that import it.
 - No architect agent: detection is Semgrep + Bandit. Rule learning is one LLM call whose rules are shown and passed to the fixer.
