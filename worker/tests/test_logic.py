@@ -9,16 +9,18 @@ from typing import Any
 import httpx
 import openai
 import pytest
-from pydantic import BaseModel
+from pydantic import BaseModel, SecretStr
 
 from app.code_intel.checkout import Checkout, related_files
 from app.code_intel.edits import EditRejected, apply_edits, revert
 from app.code_intel.scanners import Finding, _rated, _short_title, merge_duplicates
 from app.core.enums import Severity
 from app.core.llm import CallRecord, ChainEntry, ChainLLM, LLMExhausted, parse_chain
+from app.core.settings import Settings
 from app.main import is_authorised
 from app.pipeline.pull_requests import VerifiedFix, compose_body
-from app.pipeline.run import RunTimeSpent, ensure_time_left
+from app.pipeline.run import RunTimeSpent, ensure_time_left, github_token_for
+from app.pipeline.runs import Run
 from app.sandbox import local
 from app.sandbox.commands import plan_for
 
@@ -200,3 +202,26 @@ def test_long_titles_are_cut_at_a_word_with_an_ellipsis() -> None:
         == "Avoiding SQL string concatenation: untrusted input concatenated with raw SQL query can…"
     )
     assert _short_title("Short message. More detail.") == "Short message"
+
+
+def _run_without_installation() -> Run:
+    return Run(id=1, repo_id=1, repo="owner/repo", branch="main", installation_id=None)
+
+
+async def test_server_token_is_refused_when_the_app_is_set_up(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = SimpleNamespace(github_app_id="123", github_token=SecretStr("ghp_server"))
+    monkeypatch.setattr("app.pipeline.run.get_settings", lambda: settings)
+    with pytest.raises(PermissionError, match="no GitHub App installation"):
+        await github_token_for(_run_without_installation())
+
+
+async def test_server_token_is_the_local_fallback_without_the_app(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = SimpleNamespace(github_app_id="", github_token=SecretStr("ghp_server"))
+    monkeypatch.setattr("app.pipeline.run.get_settings", lambda: settings)
+    assert await github_token_for(_run_without_installation()) == "ghp_server"
+
+
+def test_private_code_is_not_offered_for_training_by_default(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("LLM_DATA_COLLECTION", raising=False)
+    settings = Settings(_env_file=None, database_url="postgresql://x", worker_wake_secret=SecretStr("s" * 16))  # type: ignore[call-arg]
+    assert settings.llm_data_collection == "deny"

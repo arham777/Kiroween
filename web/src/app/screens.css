@@ -568,15 +568,23 @@ a.tab {
   height: 320px;
 }
 
-/* Rules: one table per repository */
+/* Rules: one card per repository (v4 card, ui-design §8) */
+.rules-group {
+  overflow: hidden;
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-well);
+  box-shadow: var(--shadow-card);
+}
 .rules-group + .rules-group {
-  margin-top: var(--s8);
+  margin-top: var(--gap);
 }
 .rules-group h2 {
   display: flex;
   align-items: baseline;
   gap: var(--s2);
-  margin-bottom: var(--s2);
+  margin: 0;
+  padding: var(--s4) var(--s5) var(--s2);
   font-size: var(--fs-section);
   font-weight: 600;
 }
@@ -651,4 +659,116 @@ a.tab {
 }
 .pr-body .text-link {
   align-self: flex-start;
+}
+
+/* =====================================================================
+   v4: the list screens use the Overview's card (ui-design §8 v4 note)
+   ===================================================================== */
+.table-frame,
+.run-form {
+  background: var(--sheet);
+  border: 1px solid var(--rule);
+  border-radius: var(--r-well);
+  box-shadow: var(--shadow-card);
+}
+.runs-table th:first-child,
+.runs-table td:first-child,
+.rules-table th:first-child,
+.rules-table td:first-child {
+  padding-left: var(--s5);
+}
+.runs-table th:last-child,
+.runs-table td:last-child,
+.rules-table th:last-child,
+.rules-table td:last-child {
+  padding-right: var(--s5);
+}
+.table-frame .runs-count {
+  margin: 0;
+  padding: var(--s3) var(--s5);
+  border-top: 1px solid var(--rule);
+}
+.run-form {
+  padding: var(--s6);
+}
+.run-form > .help.error + .finding {
+  margin-top: var(--s3);
+}
+/* Phone: each run is a stacked item inside the card, so the padding moves from the cells to the row */
+@media (max-width: 640px) {
+  .table-frame .runs-table tr {
+    padding: var(--s3) var(--s4);
+  }
+  .table-frame .runs-table td:first-child,
+  .table-frame .runs-table td:last-child {
+    padding: 0;
+  }
+  .table-frame .runs-table tbody tr:first-child {
+    border-top: 0;
+  }
+  .table-frame .runs-count {
+    padding: var(--s3) var(--s4);
+  }
+}
+/* Live progress is one of amber's six places (ui-design §4.3) */
+.meter[data-tone="live"] i {
+  background: var(--amber-fill);
+}
+
+/* Runs: tabs on the left, repository and search on the right, one rule under both */
+.runs-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--s4);
+  margin: 0 0 var(--s2);
+  box-shadow: inset 0 -1px 0 var(--rule);
+}
+.runs-bar .runs-tabs {
+  flex: 1;
+  margin: 0;
+  box-shadow: none;
+}
+.runs-filter {
+  display: flex;
+  gap: var(--s2);
+  padding-bottom: var(--s2);
+}
+.runs-filter .input {
+  height: 32px;
+  width: auto;
+  min-width: 180px;
+}
+.search-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-icon {
+  position: absolute;
+  left: 10px;
+  color: var(--faint);
+  pointer-events: none;
+}
+.search-field .input {
+  padding-left: 32px;
+  min-width: 240px;
+}
+@media (max-width: 640px) {
+  .runs-bar {
+    flex-direction: column;
+    align-items: stretch;
+    box-shadow: none;
+  }
+  .runs-bar .runs-tabs {
+    flex: none;
+    box-shadow: inset 0 -1px 0 var(--rule);
+  }
+  .runs-filter {
+    flex-direction: column;
+  }
+  .runs-filter .input,
+  .search-field .input {
+    width: 100%;
+    min-width: 0;
+  }
 }

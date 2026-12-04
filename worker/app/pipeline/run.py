@@ -31,6 +31,10 @@ async def github_token_for(run: runs.Run) -> str:
     """The connected GitHub App's token for this repo; the server's own token only for local work."""
     settings = get_settings()
     if run.installation_id is None:
+        # With the app set up, every real run has an installation; a missing one means the form was
+        # tampered with, and the server's own token must not stand in for it (notes: security #3).
+        if settings.github_app_id:
+            raise PermissionError("This run has no GitHub App installation. Connect GitHub and start it again.")
         return settings.github_token.get_secret_value()
     key = settings.github_app_private_key.get_secret_value()
     return await github.installation_token(settings.github_app_id, key, run.installation_id)

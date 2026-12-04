@@ -1,14 +1,19 @@
 import 'server-only'
-import { getEnv } from '@/lib/env'
+import { getEnv, isGitHubAppConfigured } from '@/lib/env'
 import { installationToken } from '@/lib/github-app'
 
 const API = 'https://api.github.com'
 
 export type AccessCheck = { ok: true } | { ok: false; field: 'repo' | 'branch'; message: string }
 
-/** The connected GitHub App installation's token, or the server's fallback token for local work. */
+/**
+ * The connected GitHub App installation's token, or the server's own token for local work only.
+ * With the App set up, a run without an installation is a tampered form: it gets no token, so
+ * `checkAccess` asks the person to connect GitHub instead of lending them the server's access.
+ */
 export async function tokenFor(installationId: number | null): Promise<string> {
-  return installationId ? installationToken(installationId) : getEnv().GITHUB_TOKEN
+  if (installationId) return installationToken(installationId)
+  return (await isGitHubAppConfigured()) ? '' : getEnv().GITHUB_TOKEN
 }
 
 async function get(path: string, token: string): Promise<Response> {
@@ -51,4 +56,14 @@ export async function checkAccess(
   if (!branchResponse.ok)
     throw new Error(`GitHub answered ${branchResponse.status} for ${repo}@${branch}`)
   return { ok: true }
+}
+
+/** The repository's branch names (first 100), or null when the token cannot read the repository. */
+export async function listBranches(repo: string, token: string): Promise<string[] | null> {
+  const response = await get(`/repos/${repo}/branches?per_page=100`, token)
+  if (response.status === 404 || response.status === 401 || response.status === 403) return null
+  if (!response.ok)
+    throw new Error(`GitHub answered ${response.status} listing branches of ${repo}`)
+  const data = (await response.json()) as { name: string }[]
+  return data.map((b) => b.name)
 }
