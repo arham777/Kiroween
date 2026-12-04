@@ -283,3 +283,26 @@ def test_email_message_has_sender_recipient_and_subject() -> None:
         "sana@example.com",
         "Hello",
     )
+
+
+async def test_pool_checks_each_connection_so_a_neon_suspend_does_not_crash_the_worker(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from psycopg_pool import AsyncConnectionPool
+
+    from app.core import db
+
+    built: dict[str, Any] = {}
+
+    class FakePool:
+        check_connection = AsyncConnectionPool.check_connection
+
+        def __init__(self, conninfo: str, **kwargs: Any) -> None:
+            built.update(kwargs)
+
+        async def open(self) -> None:
+            return None
+
+    monkeypatch.setattr(db, "AsyncConnectionPool", FakePool)
+    await db.open_pool("postgresql://example")
+    assert built["check"] is AsyncConnectionPool.check_connection

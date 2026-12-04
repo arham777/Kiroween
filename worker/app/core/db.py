@@ -11,7 +11,11 @@ _pool: AsyncConnectionPool | None = None
 
 async def open_pool(database_url: str) -> None:
     global _pool
-    _pool = AsyncConnectionPool(database_url, min_size=1, max_size=4, open=False)
+    # Neon scales to zero after 5 idle minutes and closes our kept connection; checking on checkout swaps a
+    # dead one for a fresh one instead of crashing the worker with AdminShutdown.
+    _pool = AsyncConnectionPool(
+        database_url, min_size=1, max_size=4, open=False, check=AsyncConnectionPool.check_connection
+    )
     await _pool.open()
 
 
