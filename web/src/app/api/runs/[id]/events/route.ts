@@ -1,4 +1,4 @@
-import { eventsAfter, isRunTerminal } from '@/features/runs/queries'
+import { eventsAfter, isMyRun, isRunTerminal } from '@/features/runs/queries'
 import { END_EVENT, formatEvent, resumeFrom } from '@/features/runs/sse'
 
 // Vercel Hobby stops a function at 300 s; the stream ends itself first and EventSource reconnects
@@ -11,7 +11,9 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
   const runId = Number((await params).id)
-  if (!Number.isSafeInteger(runId)) return new Response('Not found', { status: 404 })
+  // Checked once, here: the stream below runs after the request scope that holds the cookies.
+  if (!Number.isSafeInteger(runId) || !(await isMyRun(runId)))
+    return new Response('Not found', { status: 404 })
   let lastId = resumeFrom(
     request.headers.get('last-event-id'),
     new URL(request.url).searchParams.get('after'),

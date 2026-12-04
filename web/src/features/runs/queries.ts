@@ -11,6 +11,7 @@ import {
   severity as severityEnum,
   violations,
 } from '@/db/schema'
+import { requireUser } from '@/lib/session'
 import { NEEDS_YOU, SHORT_OF_SHIPPING, shortfallReason, TERMINAL_STATUSES } from './status'
 
 const SEVERITIES = severityEnum.enumValues
@@ -18,12 +19,16 @@ type Severity = (typeof SEVERITIES)[number]
 /** How many runs the Overview's chart draws, oldest on the left. */
 const HISTORY = 12
 
+// Every read is scoped to the signed-in user; another user's run reads as "not found".
+
 export async function listRuns() {
-  const db = await await getDb()
+  const user = await requireUser()
+  const db = await getDb()
   const rows = await db
     .select({ run: runs, repo: repos.fullName })
     .from(runs)
     .innerJoin(repos, eq(repos.id, runs.repoId))
+    .where(eq(runs.userId, user.id))
     .orderBy(desc(runs.id))
     .limit(100)
   const ids = rows.map((r) => r.run.id)
@@ -67,18 +72,20 @@ export async function listRuns() {
 
 /** Each repository's newest run, newest activity first: the Overview's rows and totals (ui-design §11.2a). */
 export async function getOverview() {
-  const [all, learned] = await Promise.all([
-    listRuns(),
-    (await getDb())
-      .select({
-        text: rules.text,
-        enabled: rules.enabled,
-        repoId: rules.repoId,
-        sourcePath: rules.sourcePath,
-      })
-      .from(rules)
-      .orderBy(asc(rules.id)),
-  ])
+  const all = await listRuns()
+  const repoIds = [...new Set(all.map((r) => r.repoId))]
+  const learned = repoIds.length
+    ? await (await getDb())
+        .select({
+          text: rules.text,
+          enabled: rules.enabled,
+          repoId: rules.repoId,
+          sourcePath: rules.sourcePath,
+        })
+        .from(rules)
+        .where(inArray(rules.repoId, repoIds))
+        .orderBy(asc(rules.id))
+    : []
   const latest = all.filter((run, index) => all.findIndex((r) => r.repoId === run.repoId) === index)
   const sum = (pick: (run: RunSummary) => number) => latest.reduce((n, run) => n + pick(run), 0)
   return {
@@ -103,20 +110,22 @@ export async function getOverview() {
 }
 
 export async function countNeedsYou(): Promise<number> {
+  const user = await requireUser()
   const [row] = await (await getDb())
     .select({ n: count() })
     .from(runs)
-    .where(inArray(runs.status, [...NEEDS_YOU]))
+    .where(and(eq(runs.userId, user.id), inArray(runs.status, [...NEEDS_YOU])))
   return row?.n ?? 0
 }
 
 export async function getRun(id: number) {
-  const db = await await getDb()
+  const user = await requireUser()
+  const db = await getDb()
   const [row] = await db
     .select({ run: runs, repo: repos.fullName })
     .from(runs)
     .innerJoin(repos, eq(repos.id, runs.repoId))
-    .where(eq(runs.id, id))
+    .where(and(eq(runs.id, id), eq(runs.userId, user.id)))
   if (!row) return null
   const found = await db
     .select()
@@ -149,6 +158,17 @@ export async function getRun(id: number) {
 export type RunDetail = NonNullable<Awaited<ReturnType<typeof getRun>>>
 export type RunSummary = Awaited<ReturnType<typeof listRuns>>[number]
 
+/** True when the run is the signed-in user's: the events route checks this before it streams. */
+export async function isMyRun(runId: number): Promise<boolean> {
+  const user = await requireUser()
+  const [row] = await (await getDb())
+    .select({ id: runs.id })
+    .from(runs)
+    .where(and(eq(runs.id, runId), eq(runs.userId, user.id)))
+  return Boolean(row)
+}
+
+/** Unscoped: the events route calls it only after isMyRun. */
 export async function eventsAfter(runId: number, afterId: number) {
   return (await getDb())
     .select()
@@ -158,6 +178,7 @@ export async function eventsAfter(runId: number, afterId: number) {
     .limit(200)
 }
 
+/** Unscoped, like eventsAfter: called only after isMyRun. */
 export async function isRunTerminal(runId: number): Promise<boolean> {
   const [row] = await (await getDb())
     .select({ status: runs.status })
@@ -166,7 +187,7 @@ export async function isRunTerminal(runId: number): Promise<boolean> {
   return !row || TERMINAL_STATUSES.includes(row.status)
 }
 
-/** Extra facts the report states: the rules the run checked and how many model calls it made. */
+/** Extra facts the report states. Unscoped: callers pass a run that getRun already returned. */
 export async function getReportContext(repoId: number, runId: number) {
   const db = await await getDb()
   const [learned, calls] = await Promise.all([

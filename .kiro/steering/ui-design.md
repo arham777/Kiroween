@@ -4,7 +4,7 @@ fileMatchPattern: "web/**"
 ---
 # Guardian Design System
 
-**Version:** 4.0 · **Updated:** 2026-12-03 · **Status:** Ready for implementation
+**Version:** 4.1 · **Updated:** 2026-12-04 · **Status:** Ready for implementation
 **Reference screens:** [design-preview.html](../specs/guardian-core/design-preview.html): run #48 (default, or `#run/48`), the Runs list at `#runs`, Violations at `#violations`, Pull requests at `#pulls`, Rules at `#rules`, the New run form at `#new`, Settings at `#settings`, first run at `#start`, the sample run at `#sample`, the command palette on `Ctrl K`. Toggle the theme top right.
 **Applies to:** every screen in `/web`, both themes, every breakpoint.
 
@@ -203,6 +203,17 @@ Four levels, aligned with Semgrep, Snyk and GitHub code scanning. Severity is **
 
 ---
 
+### 4.7 The logo
+
+> **v5 (2026-12-04), decided by Arham:** the shield-with-plus is replaced by the **Sentinel Eye**.
+
+- **Mark:** two code brackets `< >` as the corners of an eye, an amber iris (`--amber-fill`) with an `--on-amber` pupil between them. The brackets mean code, the eye means it is always watched. Geometry lives once in `web/src/lib/brand-mark.ts`; the UI mark (`components/ui/guardian-logo.tsx`), the favicon (`app/icon.tsx`) and the PDF report all draw from it.
+- **Wordmark:** "**Guard**" in Geist 700 (the armour) + "ian" in Geist Mono 400 (the code), one word with no gap. Tracking -0.03em on Guard, -0.06em on ian.
+- **Colour:** brackets take `currentColor` (`--text`), so the mark flips with the theme. The iris is the only amber, which keeps the logo inside the amber budget (§4.3, item 1).
+- **Where it goes:** the full logo at 22px mark + 16px wordmark in the sidebar brand row and on the sign-in card; the mark alone in the top bar below 1024px, where the sidebar is hidden; mark + wordmark in the PDF report header.
+- **Favicon:** the mark on an ink tile (`#141413`, radius 22%), white brackets. The tile is what lets one icon read on light and dark browser tabs, including Safari, which ignores media queries inside SVG favicons. The tile is for the favicon only: **NEVER** put the mark on a tile inside the UI (§9).
+- **NEVER** redraw, recolour, outline or animate the mark; **NEVER** set the wordmark in one face.
+
 ## 5. Typography
 
 ### 5.1 Faces
@@ -230,7 +241,7 @@ Five sizes do the work; two more exist for one job each.
 | `--fs-meta` | 12 / 16 | 400, 500 | 0 | Meta, units, pills, timestamps, inline code in rows |
 
 - **NEVER** under 11px. **NEVER** over 32px on an app screen; nothing here is a landing page.
-- Weights: 400 for reading, 500 for emphasis inside UI (row titles, selected tab, agent names), 600 for titles and the primary button. **NEVER** 700+.
+- Weights: 400 for reading, 500 for emphasis inside UI (row titles, selected tab, agent names), 600 for titles and the primary button. **NEVER** 700+, except the "Guard" of the wordmark (§4.7).
 - Headlines and titles: **MUST** fit on one line at desktop and two on a phone. Cut words before shrinking type.
 
 ### 5.3 Figures
@@ -544,7 +555,7 @@ The run's five stages in one divided strip: **Ingestion → Detection → Patche
 
 **v4 (2026-12-03), tweakcn inset:** the sidebar sits flat on `--sidebar`; the work is one inset panel beside it (8px margin, 1px `--border`, `--shadow-xs`, radius 12, `--background`) whose sticky 56px top bar has a 1px bottom border and holds only the breadcrumb. In the sidebar, from the top: the brand; the **account card** (`--well`, 32px amber initial, `@login` 13/600, "Manage GitHub access", opens the installation settings); **New run**, full width in `--foreground`; nav groups **Workspace** (Overview, Runs) and **Security** (Rules) under 11px uppercase labels; 36px links whose icon is `--faint`, `--text` on hover and `--amber-ink` when current (via `--nav-icon`); count badges, amber for Needs you and `--well` for rules on; at the foot a **Light / Dark** segmented switch. Below 1024px the panel goes edge to edge and the sidebar folds into the menu.
 
-- **Sidebar** 232px on `--frame`: the mark + "Guardian" (48px row, aligned with the top bar), a full-width **New run** button (`Plus` icon, `--sheet` fill on the frame, the sidebar's only button), then the nav: **Overview** (`SquaresFour`), **Runs** (`PlayCircle`, with the "needs you" count), **Rules** (`ListChecks`). At the bottom, the **connected GitHub account**: a 24px initial, `@login` (13px) and "Manage access ↗" (12px `--faint`, opens GitHub in a new tab); when nothing is connected, "Not connected" with a **Connect GitHub** text link. The account row is the scope of everything on screen, so it is always visible. (The repository switcher waits until there is per-user sign-in; the Overview lists every repository instead.)
+- **Sidebar** 232px on `--frame`: the logo (§4.7) (48px row, aligned with the top bar), a full-width **New run** button (`Plus` icon, `--sheet` fill on the frame, the sidebar's only button), then the nav: **Overview** (`SquaresFour`), **Runs** (`PlayCircle`, with the "needs you" count), **Rules** (`ListChecks`). At the bottom, the **connected GitHub account**: a 24px initial, `@login` (13px) and "Manage access ↗" (12px `--faint`, opens GitHub in a new tab); when nothing is connected, "Not connected" with a **Connect GitHub** text link. The account row is the scope of everything on screen, so it is always visible. (The repository switcher waits until there is per-user sign-in; the Overview lists every repository instead.)
 - **Phone and tablet (< 1024px):** the sidebar folds into a `List` menu button at the left of the top bar (`aria-label="Open menu"`). It opens the same nav, New run and account row in the one overlay (§10.15), full screen on a phone; choosing a destination closes it.
 - Nav rows 32px, 8px padding, icon 16 + 10px + label 14px `--muted`. Current: `--active` fill and `--text` label with `aria-current="page"`. **NEVER** a coloured pill or a left accent bar.
 - A count on a nav item only when it is a queue to act on ("Pull requests 3").

@@ -1,6 +1,18 @@
 import 'server-only'
 import path from 'node:path'
-import { Document, Font, Link, Page, StyleSheet, Text, View } from '@react-pdf/renderer'
+import {
+  Circle,
+  Document,
+  Font,
+  Link,
+  Page,
+  Path,
+  StyleSheet,
+  Svg,
+  Text,
+  View,
+} from '@react-pdf/renderer'
+import { BRAND_MARK as M } from '@/lib/brand-mark'
 import type { Report, ReportFinding } from './report-content'
 
 // Light-theme tokens from ui-design.md §4. The PDF is paper, so it always uses the light palette.
@@ -31,6 +43,8 @@ Font.register({
     { src: path.join(FONTS, 'Geist-Regular.ttf'), fontWeight: 400 },
     { src: path.join(FONTS, 'Geist-Medium.ttf'), fontWeight: 500 },
     { src: path.join(FONTS, 'Geist-SemiBold.ttf'), fontWeight: 600 },
+    // The wordmark's weight only (ui-design §4.7).
+    { src: path.join(FONTS, 'Geist-Bold.ttf'), fontWeight: 700 },
   ],
 })
 Font.register({ family: 'GeistMono', src: path.join(FONTS, 'GeistMono-Regular.ttf') })
@@ -49,14 +63,9 @@ const s = StyleSheet.create({
     fontFeatureSettings: { liga: false },
   },
   brand: { flexDirection: 'row', alignItems: 'center', marginBottom: 18 },
-  brandMark: {
-    width: 10,
-    height: 10,
-    borderRadius: 2,
-    backgroundColor: C.amberFill,
-    marginRight: 6,
-  },
-  brandName: { fontSize: 10, fontWeight: 600 },
+  brandMark: { width: 14, height: 14, marginRight: 5 },
+  brandName: { fontSize: 11, fontWeight: 700, letterSpacing: -0.3 },
+  brandCode: { fontFamily: 'GeistMono', fontWeight: 400, letterSpacing: -0.6 },
   kicker: {
     fontSize: 8,
     fontWeight: 600,
@@ -223,8 +232,21 @@ export function ReportPdf({ report }: { report: Report }) {
     >
       <Page size="A4" style={s.page}>
         <View style={s.brand}>
-          <View style={s.brandMark} />
-          <Text style={s.brandName}>Guardian</Text>
+          <Svg viewBox={M.viewBox} style={s.brandMark}>
+            <Path
+              d={M.brackets}
+              fill="none"
+              stroke={C.text}
+              strokeWidth={M.bracketWidth}
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
+            <Circle cx={M.center} cy={M.center} r={M.irisRadius} fill={C.amberFill} />
+            <Circle cx={M.center} cy={M.center} r={M.pupilRadius} fill={C.text} />
+          </Svg>
+          <Text style={s.brandName}>
+            Guard<Text style={s.brandCode}>ian</Text>
+          </Text>
         </View>
         <Text style={s.kicker}>Security report</Text>
         <Text style={s.title}>{report.repo}</Text>

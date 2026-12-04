@@ -14,7 +14,7 @@ import {
 import Link from 'next/link'
 import { useActionState, useState } from 'react'
 import { Icon } from '@/components/ui/icon'
-import { routes } from '@/lib/routes'
+import { routes, SAMPLE_PROJECT_COPY_URL } from '@/lib/routes'
 import { type StartRunState, startRun } from './actions'
 import { BranchField } from './branch-field'
 import { NEW_RUN_FIELD } from './labels'
@@ -98,7 +98,27 @@ function ConnectGitHub({ problem }: { problem?: string }) {
           Connect GitHub
         </a>
       </div>
+      <SampleProject />
     </div>
+  )
+}
+
+/** For someone with no repository to try: a copy of the sample project on their own GitHub. */
+function SampleProject() {
+  return (
+    <p className="help">
+      No repository to try?{' '}
+      <a
+        className="text-link"
+        href={SAMPLE_PROJECT_COPY_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        Copy the sample project to your GitHub
+        <Icon glyph={ArrowUpRightIcon} />
+      </a>{' '}
+      (a small Python app with planted security bugs), then give Guardian access to it.
+    </p>
   )
 }
 
